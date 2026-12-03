@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.0.0
+
+- The inventory list as a grid of square tiles with the count in the corner.
+- The selected item's name as a heading above its description, with the weapon's level next to it.
+- Weapon stats as lines between the heading and the description, with the power's level bonus applied.
+- The panel under the list is taller and its description text smaller (configurable).
+- A click on an item opens a popup at the mouse (equip slots or Use / Add To Quick Slots, Unequip, Inspect) instead of the inspect window.
+- The inspect window has the same heading, level and stat lines; the 3D view is as tall as the description.
+- Key items, treasures and other items without actions open the inspect window right away.
+- Q / E turn the item in the inspect window (configurable); the right rotate hint says Rotate Right.
+- A click no longer scrolls the list when the tile is already in view.
+- A more compact menu: level and EXP in one row, coins in the stats panel, short resistance names, no bottom bar (button hints in the top bar, a taller list).
+- Left / Right move between tiles; Q / E switch the category (configurable).
