@@ -45,7 +45,7 @@
 
 local cfg = require("config")
 
-local VERSION = "1.0.1"
+local VERSION = "1.0.2"
 local TAG = "[RoyalInventory] "
 local function log(msg) print(TAG .. tostring(msg) .. "\n") end
 local function info(msg) if cfg.Debug then log(msg) end end
@@ -306,7 +306,6 @@ local state = {
     menuAddr = nil,
     grid = nil,
     styled = {},         -- addresses of entries already made into tiles
-    parts = {},          -- entry address -> its widgets that styleEntry changes
     cell = {},           -- entry address -> its index in the grid when it got its cell
     listKey = nil,       -- changes whenever the game rebuilds the list
     failed = false,
@@ -316,8 +315,8 @@ local state = {
 local function resetState(menu)
     state.menuAddr = addr(menu)
     state.grid = nil
+    state.gridAddr = nil
     state.styled = {}
-    state.parts = {}
     state.cell = {}
     state.categoryScaled = {}
     state.categoryListAddr = nil
@@ -335,6 +334,7 @@ local function installGrid(menu)
     local holder = inv:GetParent()
     if isOurs(inv) and className(inv) == GRID_CLASS and isOurs(holder) and className(holder) == "ScaleBox" then
         state.grid = inv
+        state.gridAddr = addr(inv)
         info("adopted the existing grid")
         return
     end
@@ -375,17 +375,15 @@ local function installGrid(menu)
     if old then old:RemoveFromParent() end -- left by an older version of the mod: nothing uses it
 
     state.grid = grid
+    state.gridAddr = addr(grid)
     info(string.format("grid installed, %d entries moved", #entries))
 end
 
--- The widgets of an entry that styleEntry changes, looked up once per entry (a lookup by name is
--- slow, and a list of every item has well over a hundred entries). fresh: look them up again (a
--- new entry may get the address of a destroyed one).
-local function entryParts(entry, fresh)
-    local a = addr(entry)
-    local p = not fresh and state.parts[a] or nil
-    if p and valid(p.display) then return p end
-    p = {}
+-- The widgets of an entry that styleEntry changes. Looked up anew every time: a reference kept
+-- from an earlier frame may point at an entry the game has destroyed since, and reading such an
+-- object crashes the game.
+local function entryParts(entry)
+    local p = {}
     local root = entry.WidgetTree.RootWidget
     if valid(root) and root:IsA(class("/Script/UMG.SizeBox")) then p.root = root end
     p.display = findWidget(entry, "ItemDisplay")
@@ -403,12 +401,11 @@ local function entryParts(entry, fresh)
             { w = findWidget(d, "QuickSelectIcon", dp), scale = cfg.QuickSlotIconScale or 2 },
         }
     end
-    if a then state.parts[a] = p end
     return p
 end
 
-local function styleEntry(entry, fresh)
-    local p = entryParts(entry, fresh)
+local function styleEntry(entry)
+    local p = entryParts(entry)
     if p.root then
         p.root:SetWidthOverride(BASE_TILE)
         p.root:SetHeightOverride(BASE_TILE)
@@ -475,7 +472,7 @@ local function placeEntry(e, i, fresh)
         state.cell[a] = i
     end
     if fresh or not state.styled[a] then
-        local ok, err = pcall(styleEntry, e, fresh)
+        local ok, err = pcall(styleEntry, e)
         if not ok then reportError("style entry", err) end
         state.styled[a] = true
     end
@@ -500,8 +497,10 @@ local function onDisplayRefreshed(display)
     local tree = display:GetOuter()
     local entry = valid(tree) and tree:GetOuter() or nil
     local a = addr(entry)
-    if not (a and state.styled[a]) then return end
+    if not (a and state.styled[a] and state.gridAddr) then return end
     if className(entry) ~= "InventoryEntry_C" then return end
+    local parent = entry:GetParent()
+    if not (valid(parent) and addr(parent) == state.gridAddr) then return end
     local ok, err = pcall(styleEntry, entry)
     if not ok then reportError("restyle entry", err) end
 end
@@ -597,17 +596,16 @@ end
 -- entry's Construct runs inside AddChild, after its grid slot exists and before the engine copies
 -- the slot's row and column to Slate, so the entry gets its cell and its tile style right there.
 local function onEntryConstructed(entry)
-    if not valid(entry) or state.failed or not valid(state.grid) then return end
-    local parent = entry:GetParent()
-    if not (valid(parent) and addr(parent) == addr(state.grid)) then return end
-    local i = state.grid:GetChildIndex(entry)
+    if not valid(entry) or state.failed or not state.gridAddr then return end
+    local parent = entry:GetParent() -- live: state.grid may be gone with an old menu
+    if not (valid(parent) and addr(parent) == state.gridAddr) then return end
+    local i = parent:GetChildIndex(entry)
     if i >= 0 then placeEntry(entry, i, true) end
 end
 
 local function onMenuTick(menu)
     if not valid(menu) then return end
     if addr(menu) ~= state.menuAddr then resetState(menu) end
-    state.menuObj = menu -- for hooks that do not get the menu
     if state.failed then return end
 
     if not valid(state.grid) or addr(menu.Inventory) ~= addr(state.grid) then
@@ -1326,6 +1324,10 @@ local function popupButton(menu, panel, base, like, label, before)
 end
 
 local function onPopupButton(button, fn)
+    if popup.actionsMenu ~= state.menuAddr then -- a new menu: the old buttons are gone
+        popup.actions = {}
+        popup.actionsMenu = state.menuAddr
+    end
     if valid(button) then popup.actions[addr(button)] = fn end
 end
 
@@ -1607,6 +1609,8 @@ end
 -- this same frame. Hide it before it is drawn (so it never shows, not even its closing
 -- animation), close it and open the popup.
 local function onEntryClicked(menu)
+    -- only the menu the mod has set up (its grid is in state)
+    if not valid(menu) or addr(menu) ~= state.menuAddr then return end
     local inspect = findWidget(menu, "FS_InspectItem")
     if not valid(inspect) then return end
     showInspect(inspect) -- hidden for the last popup
@@ -1944,9 +1948,10 @@ end
 -- Q / E pictures, which are not that size, so they jumped for a frame. The hook runs after SetHints:
 -- the icons are refreshed and the row measured again before the frame is laid out.
 local function onHintsSet(hints)
-    local menu = state.menuObj
-    if not (valid(hints) and valid(menu)) then return end
-    if addr(hints) ~= addr(findWidget(menu, "MenuButtonHintsWidget")) then return end
+    if not valid(hints) then return end
+    local tree = hints:GetOuter()
+    local menu = valid(tree) and tree:GetOuter() or nil -- the user widget that has the hints
+    if not (valid(menu) and addr(menu) == state.menuAddr and className(menu) == MENU_CLASS) then return end
     local box = findWidget(hints, "HintContainer")
     if not valid(box) then return end
     for i = 0, box:GetChildrenCount() - 1 do
@@ -1996,11 +2001,14 @@ if POPUP then
         if not ok then reportError("inspect window", e) end
     end })
     table.insert(hooks, { path = PATH_BUTTON_CLICKED, fn = function(ctx)
-        local m = state.menuObj
-        if valid(m) then
-            local okPin, errPin = pcall(pinActionItem, m) -- before the dialog handles the click
-            if not okPin then reportError("item action", errPin) end
-        end
+        -- only buttons of the menu the mod has set up, found from the button itself: a menu kept
+        -- from an earlier frame may be gone, and a button of another widget may now have the
+        -- address of one of its old buttons
+        local okM, m = pcall(findOuterOfClass, ctx:get(), MENU_CLASS)
+        if not (okM and valid(m) and addr(m) == state.menuAddr) then return end
+        local okPin, errPin = pcall(pinActionItem, m) -- before the dialog handles the click
+        if not okPin then reportError("item action", errPin) end
+        if popup.actionsMenu ~= state.menuAddr then return end
         local fn = popup.actions[addr(ctx:get())]
         if not fn then return end
         -- after the click has been handled, not inside it

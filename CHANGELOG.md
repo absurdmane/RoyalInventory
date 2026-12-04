@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed a rare crash when clicking an item in the inventory.
+
 ## 1.0.1
 
 - Switching the category no longer shows the first item over the whole list for a frame.
