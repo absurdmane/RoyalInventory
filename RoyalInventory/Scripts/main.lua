@@ -18,10 +18,10 @@
 
     The mod puts a UniformGridPanel into the ScrollBox in place of that VerticalBox and points the
     menu's "Inventory" variable at it, so the game keeps adding its entries there. The game only
-    uses generic panel calls on it (ClearChildren, AddChild, GetChildAt, GetChildrenCount). Whenever
-    the list changes, every entry gets its cell (row = index / Columns, column = index % Columns),
-    and new entries are made square: name hidden, icon stretched over the tile, count in the
-    bottom-right corner. Whether the count is shown at all is still decided by the game
+    uses generic panel calls on it (ClearChildren, AddChild, GetChildAt, GetChildrenCount). Each
+    entry gets its cell (row = index / Columns, column = index % Columns) and is made square (name
+    hidden, icon stretched over the tile, count in the bottom-right corner) as the game adds it, in
+    the hook on the entry's Construct, so no frame shows the entries as the game made them. Whether the count is shown at all is still decided by the game
     (ShowCountInInventory / Unstackable in the item data).
 
     Size: the tiles are BASE_TILE square, so the grid is exactly Columns cells wide, and it sits in
@@ -45,7 +45,7 @@
 
 local cfg = require("config")
 
-local VERSION = "1.0.0"
+local VERSION = "1.0.1"
 local TAG = "[RoyalInventory] "
 local function log(msg) print(TAG .. tostring(msg) .. "\n") end
 local function info(msg) if cfg.Debug then log(msg) end end
@@ -87,9 +87,10 @@ local STAT_LINES = cfg.StatLines ~= false
 -- Helpers
 -------------------------------------------------------------------------------------------------
 
+local function isValidCall(o) return o:IsValid() end
 local function valid(o)
     if o == nil then return false end
-    local ok, r = pcall(function() return o:IsValid() end)
+    local ok, r = pcall(isValidCall, o) -- no closure: this runs thousands of times per list
     return ok and r == true
 end
 
@@ -124,15 +125,25 @@ local function objName(obj)
 end
 
 -- Widget of a UserWidget by its designer name (works whether or not it is exposed as a variable).
-local function findWidget(userWidget, name)
+-- A name that was once not found as a variable goes straight to the lookup by path from then on:
+-- a failed property read raises a Lua error, which is slow. treePath: the path of the widget's
+-- WidgetTree, when the caller has it (it takes building the full name).
+local notVariable = {}
+local function readProp(o, name) return o[name] end
+local function findWidget(userWidget, name, treePath)
     if not valid(userWidget) then return nil end
-    local ok, w = pcall(function() return userWidget[name] end)
-    if ok and valid(w) then return w end
-    local tree = userWidget.WidgetTree
-    if valid(tree) then
-        local found = StaticFindObject(pathOf(tree) .. "." .. name)
-        if valid(found) then return found end
+    if not notVariable[name] then
+        local ok, w = pcall(readProp, userWidget, name)
+        if ok and valid(w) then return w end
+        notVariable[name] = true
     end
+    if not treePath then
+        local tree = userWidget.WidgetTree
+        if not valid(tree) then return nil end
+        treePath = pathOf(tree)
+    end
+    local found = StaticFindObject(treePath .. "." .. name)
+    if valid(found) then return found end
     return nil
 end
 
@@ -170,10 +181,14 @@ end
 
 -- Stretch a CanvasPanel child over its panel, inset by `pad` on every side (by `bottom`, if given,
 -- at the bottom; negative = past the panel's edge).
+local function isCanvasSlot(slot)
+    return valid(slot) and slot:IsA(class("/Script/UMG.CanvasPanelSlot"))
+end
+
 local function fillCanvasSlot(w, pad, bottom)
     if not valid(w) then return end
     local slot = w.Slot
-    if not (valid(slot) and slot:IsA(class("/Script/UMG.CanvasPanelSlot"))) then return end
+    if not isCanvasSlot(slot) then return end
     slot:SetAutoSize(false) -- an auto-sized slot keeps its desired size and ignores the offsets
     slot:SetAnchors({ Minimum = { X = 0, Y = 0 }, Maximum = { X = 1, Y = 1 } })
     slot:SetAlignment({ X = 0, Y = 0 })
@@ -185,7 +200,7 @@ end
 local function pinCanvasSlot(w, ax, ay, pad)
     if not valid(w) then return end
     local slot = w.Slot
-    if not (valid(slot) and slot:IsA(class("/Script/UMG.CanvasPanelSlot"))) then return end
+    if not isCanvasSlot(slot) then return end
     slot:SetAnchors({ Minimum = { X = ax, Y = ay }, Maximum = { X = ax, Y = ay } })
     slot:SetAlignment({ X = ax, Y = ay })
     slot:SetPosition({ X = ax == 0 and pad or -pad, Y = ay == 0 and pad or -pad })
@@ -291,6 +306,8 @@ local state = {
     menuAddr = nil,
     grid = nil,
     styled = {},         -- addresses of entries already made into tiles
+    parts = {},          -- entry address -> its widgets that styleEntry changes
+    cell = {},           -- entry address -> its index in the grid when it got its cell
     listKey = nil,       -- changes whenever the game rebuilds the list
     failed = false,
     categoryScaled = {}, -- addresses of category icons already scaled
@@ -300,6 +317,8 @@ local function resetState(menu)
     state.menuAddr = addr(menu)
     state.grid = nil
     state.styled = {}
+    state.parts = {}
+    state.cell = {}
     state.categoryScaled = {}
     state.categoryListAddr = nil
     state.descHeightSet = nil
@@ -359,33 +378,61 @@ local function installGrid(menu)
     info(string.format("grid installed, %d entries moved", #entries))
 end
 
-local function styleEntry(entry)
+-- The widgets of an entry that styleEntry changes, looked up once per entry (a lookup by name is
+-- slow, and a list of every item has well over a hundred entries). fresh: look them up again (a
+-- new entry may get the address of a destroyed one).
+local function entryParts(entry, fresh)
+    local a = addr(entry)
+    local p = not fresh and state.parts[a] or nil
+    if p and valid(p.display) then return p end
+    p = {}
     local root = entry.WidgetTree.RootWidget
-    if valid(root) and root:IsA(class("/Script/UMG.SizeBox")) then
-        root:SetWidthOverride(BASE_TILE)
-        root:SetHeightOverride(BASE_TILE)
+    if valid(root) and root:IsA(class("/Script/UMG.SizeBox")) then p.root = root end
+    p.display = findWidget(entry, "ItemDisplay")
+    p.button = findWidget(entry, "FS_Button")
+    local d = p.display
+    if valid(d) then
+        local dp = pathOf(d.WidgetTree)
+        p.name = findWidget(d, "Itemname", dp)
+        p.icon = findWidget(d, "Icon", dp)
+        p.row = findWidget(d, "HorizontalBox_0", dp)
+        p.spacer = findWidget(d, "Spacer_200", dp)
+        p.count = findWidget(d, "Count", dp)
+        p.badges = {
+            { w = findWidget(d, "EquippedIcon", dp), scale = cfg.EquippedIconScale or 0.67 },
+            { w = findWidget(d, "QuickSelectIcon", dp), scale = cfg.QuickSlotIconScale or 2 },
+        }
+    end
+    if a then state.parts[a] = p end
+    return p
+end
+
+local function styleEntry(entry, fresh)
+    local p = entryParts(entry, fresh)
+    if p.root then
+        p.root:SetWidthOverride(BASE_TILE)
+        p.root:SetHeightOverride(BASE_TILE)
     end
 
-    local display = findWidget(entry, "ItemDisplay")
+    local display = p.display
     fillCanvasSlot(display, 0)
-    fillCanvasSlot(findWidget(entry, "FS_Button"), 0)
+    fillCanvasSlot(p.button, 0)
     if not valid(display) then return end
 
     pcall(function() display.HideItemname = true end)
-    local name = findWidget(display, "Itemname")
-    if valid(name) then name:SetVisibility(VIS_COLLAPSED) end
+    if valid(p.name) then p.name:SetVisibility(VIS_COLLAPSED) end
 
-    fillCanvasSlot(findWidget(display, "Icon"), ICON_PAD)
+    fillCanvasSlot(p.icon, ICON_PAD)
 
     -- the row "spacer | name | count" becomes the whole tile with the count in its bottom-right corner
     -- (the text line has empty room under the digits, so the bottom inset is usually negative)
-    fillCanvasSlot(findWidget(display, "HorizontalBox_0"), COUNT_PAD, cfg.CountBottomPadding or -10)
-    local spacer = findWidget(display, "Spacer_200")
+    fillCanvasSlot(p.row, COUNT_PAD, cfg.CountBottomPadding or -10)
+    local spacer = p.spacer
     if valid(spacer) and valid(spacer.Slot) then
         local ok, err = pcall(function() spacer.Slot:SetSize({ SizeRule = SIZE_FILL, Value = 1.0 }) end)
         if not ok then reportError("spacer size", err) end
     end
-    local count = findWidget(display, "Count")
+    local count = p.count
     if valid(count) and valid(count.Slot) then
         local ok, err = pcall(function() count.Slot:SetHorizontalAlignment(H_RIGHT) end)
         if not ok then reportError("count horizontal alignment", err) end
@@ -394,12 +441,8 @@ local function styleEntry(entry)
     end
 
     -- badges out of the count's way, top-left: "equipped" (E) and the quick slot diamond
-    local badges = {
-        { name = "EquippedIcon", scale = cfg.EquippedIconScale or 0.67 },
-        { name = "QuickSelectIcon", scale = cfg.QuickSlotIconScale or 2 },
-    }
-    for _, b in ipairs(badges) do
-        local w = findWidget(display, b.name)
+    for _, b in ipairs(p.badges) do
+        local w = b.w
         pinCanvasSlot(w, 0, 0, COUNT_PAD)
         if valid(w) then
             -- scaled around the corner it is pinned to, so it grows / shrinks away from the edges
@@ -418,40 +461,49 @@ local function listKey(grid)
     return string.format("%d:%s:%s", n, tostring(addr(grid:GetChildAt(0))), tostring(addr(grid:GetChildAt(n - 1))))
 end
 
--- Give every entry its cell (row and column by its index) and make new entries into tiles.
+-- Give an entry its cell (row and column by its index) and, once, the tile style.
+local function placeEntry(e, i, fresh)
+    local a = addr(e)
+    if not a then return end
+    if fresh or state.cell[a] ~= i then
+        local ok, err = pcall(function()
+            local slot = e.Slot
+            slot:SetRow(math.floor(i / COLUMNS))
+            slot:SetColumn(i % COLUMNS)
+        end)
+        if not ok then reportError("cell", err) end
+        state.cell[a] = i
+    end
+    if fresh or not state.styled[a] then
+        local ok, err = pcall(styleEntry, e, fresh)
+        if not ok then reportError("style entry", err) end
+        state.styled[a] = true
+    end
+end
+
+-- Every entry that is not in its cell or not a tile yet (entries the game added before the grid
+-- existed, or when the hook on new entries missed them).
 local function arrangeAll()
     local grid = state.grid
     for i = 0, grid:GetChildrenCount() - 1 do
-        local e = grid:GetChildAt(i)
-        local a = addr(e)
-        if a then
-            local ok, err = pcall(function()
-                local slot = e.Slot
-                slot:SetRow(math.floor(i / COLUMNS))
-                slot:SetColumn(i % COLUMNS)
-            end)
-            if not ok then reportError("cell", err) end
-            if not state.styled[a] then
-                ok, err = pcall(styleEntry, e)
-                if not ok then reportError("style entry", err) end
-                state.styled[a] = true
-            end
-        end
+        placeEntry(grid:GetChildAt(i), i, false)
     end
 end
 
 -- The game refreshes the entries it already has (using an item, a quick slot toggled: the
 -- ItemDisplay's Refresh and its badge updates), and with that sets the icon's size and place
--- back to its own. Such an entry is made into a tile again, right away and on the next tick.
+-- back to its own. The hook runs after the game's function, so the entry is made into a tile again
+-- right there. Entries that are not tiles yet are left to the hook on new entries: the game also
+-- refreshes them while it builds the list.
 local function onDisplayRefreshed(display)
     if not valid(display) then return end
-    local entry = findOuterOfClass(display, "InventoryEntry_C")
-    if not valid(entry) or not valid(state.grid) then return end
-    local parent = entry:GetParent()
-    if not (valid(parent) and addr(parent) == addr(state.grid)) then return end
+    local tree = display:GetOuter()
+    local entry = valid(tree) and tree:GetOuter() or nil
+    local a = addr(entry)
+    if not (a and state.styled[a]) then return end
+    if className(entry) ~= "InventoryEntry_C" then return end
     local ok, err = pcall(styleEntry, entry)
     if not ok then reportError("restyle entry", err) end
-    state.restyle = true
 end
 
 -- Category icons above the list: CategoryList (root SizeBox_0, 81.5 high) > CategoriesList
@@ -530,6 +582,28 @@ local function onScrollIntoView(ctx, widget, animate, destination, padding)
     padding:set(0)
 end
 
+-- Cells and tile style for the entries the game has added since the last call.
+local function syncGrid()
+    local key = listKey(state.grid)
+    if key ~= state.listKey then
+        state.listKey = key
+        arrangeAll()
+    end
+end
+
+-- An entry the game has just added to the grid (on a category change it rebuilds the whole list).
+-- The menu's tick comes too late: the engine has already laid the new entries out as they are,
+-- all in the first cell and full size, so for one frame the first item would fill the list. The
+-- entry's Construct runs inside AddChild, after its grid slot exists and before the engine copies
+-- the slot's row and column to Slate, so the entry gets its cell and its tile style right there.
+local function onEntryConstructed(entry)
+    if not valid(entry) or state.failed or not valid(state.grid) then return end
+    local parent = entry:GetParent()
+    if not (valid(parent) and addr(parent) == addr(state.grid)) then return end
+    local i = state.grid:GetChildIndex(entry)
+    if i >= 0 then placeEntry(entry, i, true) end
+end
+
 local function onMenuTick(menu)
     if not valid(menu) then return end
     if addr(menu) ~= state.menuAddr then resetState(menu) end
@@ -547,13 +621,7 @@ local function onMenuTick(menu)
     -- the key assets may load later than the menu: retry until all are patched
     if not state.keysDone and patchKeys() then state.keysDone = true end
 
-    local key = listKey(state.grid)
-    if key ~= state.listKey or state.restyle then
-        if state.restyle then state.styled = {} end -- refreshed by the game: see onDisplayRefreshed
-        state.restyle = false
-        state.listKey = key
-        arrangeAll()
-    end
+    syncGrid()
 
     local ok, err
     if COMPACT_STATUS and state.frameDone ~= addr(menu) then
@@ -1869,10 +1937,40 @@ function syncInspectRotation(menu)
     setRotateKey(view, "RotateRightKey", ROTATE_KEYS.Right)
 end
 
+-- The menu's button hints (MenuButtonHintsWidget): the game builds them anew on every change of
+-- the selected item (ClearChildren, then one MenuButtonHintWidget per hint). A new hint's key icon
+-- gets its picture and size only when it ticks, after the layout of that frame is done, so for one
+-- frame it is laid out with the size of the default picture. The category hints have the mod's
+-- Q / E pictures, which are not that size, so they jumped for a frame. The hook runs after SetHints:
+-- the icons are refreshed and the row measured again before the frame is laid out.
+local function onHintsSet(hints)
+    local menu = state.menuObj
+    if not (valid(hints) and valid(menu)) then return end
+    if addr(hints) ~= addr(findWidget(menu, "MenuButtonHintsWidget")) then return end
+    local box = findWidget(hints, "HintContainer")
+    if not valid(box) then return end
+    for i = 0, box:GetChildrenCount() - 1 do
+        local icon = findWidget(box:GetChildAt(i), "InputViewIcon")
+        if valid(icon) then
+            local ok, err = pcall(function() icon:RefreshKeyIcon() end)
+            if not ok then reportError("hint icon", err) end
+        end
+    end
+    hints:ForceLayoutPrepass()
+end
+
 local hooks = {
     { path = PATH_MENU_TICK, fn = function(ctx)
         local ok, e = pcall(onMenuTick, ctx:get())
         if not ok then reportError("menu tick", e) end
+    end },
+    { path = "/Game/UI/Menus/InventoryEntry.InventoryEntry_C:Construct", fn = function(ctx)
+        local ok, e = pcall(onEntryConstructed, ctx:get())
+        if not ok then reportError("new entry", e) end
+    end },
+    { path = "/Game/UI/Input/MenuButtonHintsWidget.MenuButtonHintsWidget_C:SetHints", fn = function(ctx)
+        local ok, e = pcall(onHintsSet, ctx:get())
+        if not ok then reportError("button hints", e) end
     end },
     { path = "/Script/UMG.ScrollBox:ScrollWidgetIntoView", fn = function(ctx, widget, animate, destination, padding)
         local ok, e = pcall(onScrollIntoView, ctx, widget, animate, destination, padding)

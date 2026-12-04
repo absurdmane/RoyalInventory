@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Switching the category no longer shows the first item over the whole list for a frame.
+- The previous / next category hint no longer blinks when the selection changes.
+- Switching to a category with many items is faster.
+
 ## 1.0.0
 
 - The inventory list as a grid of square tiles with the count in the corner.
