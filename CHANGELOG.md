@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- With only one or two items in a category, the tiles are no longer stretched over the whole list.
+
 ## 1.0.2
 
 - Fixed a rare crash when clicking an item in the inventory.

@@ -24,9 +24,10 @@
     the hook on the entry's Construct, so no frame shows the entries as the game made them. Whether the count is shown at all is still decided by the game
     (ShowCountInInventory / Unstackable in the item data).
 
-    Size: the tiles are BASE_TILE square, so the grid is exactly Columns cells wide, and it sits in
-    a ScaleBox set to "scale to fit X": the engine scales the whole grid to the width of the list,
-    with nothing to measure from Lua (cached geometry reads back as zero there). A WrapBox does not
+    Size: the tiles are BASE_TILE square, and the grid sits in a ScaleBox set to "scale to fit X":
+    the engine scales the whole grid to the width of the list, with nothing to measure from Lua
+    (cached geometry reads back as zero there). A Spacer next to the grid in an Overlay is exactly
+    Columns cells wide, so a grid with only one or two items is scaled the same as a full one. A WrapBox does not
     work here: inside a ScaleBox it wraps at the width it is given, which is its own desired width,
     and collapses to one tile per row.
 
@@ -45,7 +46,7 @@
 
 local cfg = require("config")
 
-local VERSION = "1.0.2"
+local VERSION = "1.0.3"
 local TAG = "[RoyalInventory] "
 local function log(msg) print(TAG .. tostring(msg) .. "\n") end
 local function info(msg) if cfg.Debug then log(msg) end end
@@ -325,36 +326,48 @@ local function resetState(menu)
     state.failed = false
 end
 
--- ScrollBox > ScaleBox (ours, scale to fit X) > UniformGridPanel (ours, the menu's "Inventory"
--- from now on). Adopts the structure after a reload; rebuilds it if "Inventory" is anything else
--- (the game's VerticalBox, or a grid left by an older version of the mod).
+-- ScrollBox > ScaleBox (ours, scale to fit X) > Overlay (ours) > Spacer (ours) + UniformGridPanel
+-- (ours, the menu's "Inventory" from now on). The grid is only as wide as the columns it uses, so
+-- with one or two items the ScaleBox would stretch it over the whole list; the Spacer is as wide as
+-- Columns tiles, which makes the scale the same for any number of items, and the grid sits in the
+-- top-left corner of the Overlay at its own size. Adopts the structure after a reload; rebuilds it
+-- if "Inventory" is anything else (the game's VerticalBox, or a grid left by an older version).
 local function installGrid(menu)
     local inv = menu.Inventory
     if not valid(inv) then error("menu has no Inventory panel") end
     local holder = inv:GetParent()
-    if isOurs(inv) and className(inv) == GRID_CLASS and isOurs(holder) and className(holder) == "ScaleBox" then
+    local top = valid(holder) and holder:GetParent() or nil
+    if isOurs(inv) and className(inv) == GRID_CLASS and isOurs(holder) and className(holder) == "Overlay"
+        and isOurs(top) and className(top) == "ScaleBox" then
         state.grid = inv
         state.gridAddr = addr(inv)
         info("adopted the existing grid")
         return
     end
 
-    -- an old grid of ours may sit in a wrapper of ours: the list's ScrollBox is above that
+    -- an old grid of ours may sit in wrappers of ours: the list's ScrollBox is above the topmost
     local old = isOurs(inv) and inv or nil
     local scroll = holder
-    if isOurs(holder) then
-        old = holder
-        scroll = holder:GetParent()
+    while isOurs(scroll) do
+        old = scroll
+        scroll = scroll:GetParent()
     end
     if not valid(scroll) then error("Inventory has no parent") end
     local tree = menu.WidgetTree
 
     local scaler = newWidget("/Script/UMG.ScaleBox", tree, "Scaler")
     scaler:SetStretch(STRETCH_SCALE_TO_FIT_X)
+    local overlay = newWidget("/Script/UMG.Overlay", tree, "GridWidth")
+    scaler:AddChild(overlay)
+    local width = newWidget("/Script/UMG.Spacer", tree, "GridWidthSpacer")
+    width:SetSize({ X = COLUMNS * (BASE_TILE + GAP), Y = 0 }) -- a tile and its slot padding per column
+    overlay:AddChild(width)
     local grid = newWidget("/Script/UMG." .. GRID_CLASS, tree, "Grid")
     local half = GAP / 2
     grid:SetSlotPadding({ Left = half, Top = half, Right = half, Bottom = half })
-    scaler:AddChild(grid)
+    overlay:AddChild(grid)
+    grid.Slot:SetHorizontalAlignment(1) -- left
+    grid.Slot:SetVerticalAlignment(1) -- top
 
     -- the entries the game has already added move over, in order
     local entries = {}
@@ -376,6 +389,8 @@ local function installGrid(menu)
 
     state.grid = grid
     state.gridAddr = addr(grid)
+    state.cell = {} -- new slots: every entry needs its cell again
+    state.listKey = nil
     info(string.format("grid installed, %d entries moved", #entries))
 end
 
@@ -562,10 +577,11 @@ local syncItemAction, pinActionItem -- defined with the item popup below
 local syncInspectRotation -- defined below
 local COMPACT_STATUS = cfg.CompactStatus ~= false
 
--- The list's ScrollBox (above our ScaleBox).
+-- The list's ScrollBox (above our wrappers of the grid).
 local function listScrollBox()
-    local scaler = valid(state.grid) and state.grid:GetParent() or nil
-    return valid(scaler) and scaler:GetParent() or nil
+    local w = valid(state.grid) and state.grid:GetParent() or nil
+    while isOurs(w) do w = w:GetParent() end
+    return valid(w) and w or nil
 end
 
 -- The menu scrolls the selected entry into view on a click and whenever the focus comes back to
