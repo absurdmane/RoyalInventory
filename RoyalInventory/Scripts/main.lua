@@ -46,7 +46,7 @@
 
 local cfg = require("config")
 
-local VERSION = "1.0.3"
+local VERSION = "1.0.4"
 local TAG = "[RoyalInventory] "
 local function log(msg) print(TAG .. tostring(msg) .. "\n") end
 local function info(msg) if cfg.Debug then log(msg) end end
@@ -1515,8 +1515,20 @@ local function shownButtons(modal)
     return n
 end
 
--- One look for every popup, whichever of the game's dialogs it is.
-local function showPopup(menu, modal, equipped, unequipLabel)
+-- The grid's entry for the item at this address, or nil.
+local function entryOf(itemAddr)
+    local grid = state.grid
+    if not (valid(grid) and itemAddr) then return nil end
+    for i = 0, grid:GetChildrenCount() - 1 do
+        local e = grid:GetChildAt(i)
+        if valid(e) and addr(e.Item) == itemAddr then return e end
+    end
+    return nil
+end
+
+-- One look for every popup, whichever of the game's dialogs it is. itemAddr: the address of the
+-- item the popup is for.
+local function showPopup(menu, modal, equipped, unequipLabel, itemAddr)
     fillMenu(modal)
     copyFrame(modal, findWidget(menu, "EquipModal"))
     -- no title, and none of the spacers around it (they would leave a gap above the buttons)
@@ -1536,6 +1548,10 @@ local function showPopup(menu, modal, equipped, unequipLabel)
     unequipBox:SetVisibility(equipped and VIS_VISIBLE or VIS_COLLAPSED)
     onPopupButton(unequipButton, function()
         modal:Cancel()
+        -- the game unequips its SelectedItem, which follows the mouse: on the way from the tile
+        -- to the popup it crosses other tiles. Set it back to the popup's item first.
+        local entry = entryOf(itemAddr)
+        if entry then menu.SelectedItem = entry.Item end
         menu:UnequipSelectedItem()
     end)
     local _, inspectButton = popupButton(menu, panel, "InspectButton", like,
@@ -1578,21 +1594,11 @@ function pinActionItem(menu)
     end
 end
 
-local function entryOf(item)
-    local grid = state.grid
-    if not (valid(grid) and valid(item)) then return nil end
-    for i = 0, grid:GetChildrenCount() - 1 do
-        local e = grid:GetChildAt(i)
-        if valid(e) and addr(e.Item) == addr(item) then return e end
-    end
-    return nil
-end
-
 function syncItemAction(menu)
     if not itemActionOpen(menu) then return end
     pinActionItem(menu)
     local button = menu.ToggleQuickUseButton
-    local entry = entryOf(popup.item)
+    local entry = entryOf(addr(popup.item))
     if not (valid(button) and entry) then return end
     local inSlot = shownSelf(findWidget(findWidget(entry, "ItemDisplay"), "QuickSelectIcon"))
     local label = inSlot and gameText("modal_removefromquickslots", "Remove From Quick Slots")
@@ -1658,7 +1664,7 @@ local function onEntryClicked(menu)
     inspect:Close_Internal() -- CloseInspectModal right after opening does nothing
     if page == SWITCH_EQUIPPABLE then
         menu:OpenEquipItemMenu(item)
-        showPopup(menu, findWidget(menu, "EquipModal"), equipped, unequipLabel)
+        showPopup(menu, findWidget(menu, "EquipModal"), equipped, unequipLabel, addr(item))
     else
         popup.item = item
         menu:OpenItemActionMenu(item)
@@ -2020,7 +2026,12 @@ if POPUP then
         -- only buttons of the menu the mod has set up, found from the button itself: a menu kept
         -- from an earlier frame may be gone, and a button of another widget may now have the
         -- address of one of its old buttons
-        local okM, m = pcall(findOuterOfClass, ctx:get(), MENU_CLASS)
+        -- (our own buttons are made by CreateWidget, outside the menu: their SizeBox is the
+        -- menu's)
+        local okM, m = pcall(function()
+            local b = ctx:get()
+            return findOuterOfClass(b, MENU_CLASS) or findOuterOfClass(b:GetParent(), MENU_CLASS)
+        end)
         if not (okM and valid(m) and addr(m) == state.menuAddr) then return end
         local okPin, errPin = pcall(pinActionItem, m) -- before the dialog handles the click
         if not okPin then reportError("item action", errPin) end

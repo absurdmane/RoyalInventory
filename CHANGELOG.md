@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- The Unequip and Inspect buttons in the item popup work again.
+
 ## 1.0.3
 
 - With only one or two items in a category, the tiles are no longer stretched over the whole list.
