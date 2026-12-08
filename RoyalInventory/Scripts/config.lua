@@ -21,9 +21,11 @@ return {
     -- room under the digits, so 0 still leaves a gap; negative values move the count lower.
     CountBottomPadding = -10,
 
-    -- Size of the badges in the top-left corner, relative to the game's own:
-    -- "E" (equipped) and the diamond (item in the quick slot).
-    EquippedIconScale = 0.67,
+    -- true: an equipped item is marked with the same diamond as an item in the quick slot;
+    -- false: with the game's "E".
+    EquippedDiamond = true,
+
+    -- Size of the diamond in the top-left corner, relative to the game's own.
     QuickSlotIconScale = 2,
 
     -- Both badges are moved this much right and down from the top-left corner.
@@ -85,6 +87,23 @@ return {
     -- true: Left / Right (arrows and d-pad) move between tiles instead of paging the list.
     -- Page Up / Page Down still page.
     FreeLeftRight = true,
+
+    -- true: the keys bound to the weapon slots in the game's controls (and to the throwing weapon
+    -- slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
+    WeaponSlotKeys = true,
+
+    -- true: favorites. A favorite item has a star on its tile and comes first in its category;
+    -- every save slot has its own favorites, kept in favorites.txt in the mod's folder (not in the
+    -- game's saves). Set or clear one with the Favorite button in the item popup, or with
+    -- FavoriteKey on its tile.
+    Favorites = true,
+
+    -- The key that sets or clears the favorite on the tile under the mouse. Key names as in UE
+    -- (MiddleMouseButton, ThumbMouseButton, F, PageUp, ...); "" = only the popup button.
+    FavoriteKey = "MiddleMouseButton",
+
+    -- Size of the star, relative to the item count's text.
+    FavoriteIconScale = 0.8,
 
     -- true: write service messages to ue4ss\UE4SS.log (for debugging).
     Debug = false,

@@ -46,7 +46,7 @@
 
 local cfg = require("config")
 
-local VERSION = "1.0.4"
+local VERSION = "1.1.0"
 local TAG = "[RoyalInventory] "
 local function log(msg) print(TAG .. tostring(msg) .. "\n") end
 local function info(msg) if cfg.Debug then log(msg) end end
@@ -178,6 +178,12 @@ end
 
 local function isOurs(w)
     return valid(w) and objName(w):sub(1, #NAME_PREFIX) == NAME_PREFIX
+end
+
+-- Our widgets are named NAME_PREFIX .. base .. "_" .. build .. "_" .. n; this returns the base.
+local function kind(w)
+    if not valid(w) then return nil end
+    return objName(w):match("^" .. NAME_PREFIX .. "(%a+)_")
 end
 
 -- Stretch a CanvasPanel child over its panel, inset by `pad` on every side (by `bottom`, if given,
@@ -412,7 +418,7 @@ local function entryParts(entry)
         p.spacer = findWidget(d, "Spacer_200", dp)
         p.count = findWidget(d, "Count", dp)
         p.badges = {
-            { w = findWidget(d, "EquippedIcon", dp), scale = cfg.EquippedIconScale or 0.67 },
+            { w = findWidget(d, "EquippedIcon", dp), scale = 0.67 },
             { w = findWidget(d, "QuickSelectIcon", dp), scale = cfg.QuickSlotIconScale or 2 },
         }
     end
@@ -452,8 +458,40 @@ local function styleEntry(entry)
         if not ok then reportError("count vertical alignment", err) end
     end
 
+    -- EquippedDiamond: the "equipped" badge drawn as the quick slot diamond. The game keeps showing
+    -- and hiding its "E" (UpdateEquippedBadge, hooked: the entry is styled again after it); the
+    -- "E" stays, transparent, and a copy of the quick slot icon in the same corner follows it.
+    -- Equippable items never go to the quick slots, so the two diamonds never meet on a tile.
+    local badges = { p.badges[1], p.badges[2] }
+    if cfg.EquippedDiamond ~= false then
+        local ok, err = pcall(function()
+            local e, q = p.badges[1].w, p.badges[2].w
+            if not (valid(e) and valid(q)) then return end
+            local canvas = q:GetParent()
+            if not valid(canvas) then return end
+            local diamond = nil
+            for i = 0, canvas:GetChildrenCount() - 1 do
+                local c = canvas:GetChildAt(i)
+                if kind(c) == "EquipDiamond" then diamond = c break end
+            end
+            local shown = e:GetVisibility()
+            local wanted = shown ~= VIS_COLLAPSED and shown ~= VIS_HIDDEN
+            e:SetRenderOpacity(0)
+            if not diamond then
+                if not wanted then return end
+                diamond = newWidget("/Script/UMG.Image", display.WidgetTree, "EquipDiamond")
+                diamond:SetBrush(q.Brush)
+                pcall(function() diamond:SetColorAndOpacity(q.ColorAndOpacity) end)
+                canvas:AddChild(diamond)
+            end
+            diamond:SetVisibility(wanted and VIS_HIT_TEST_INVISIBLE or VIS_COLLAPSED)
+            badges[3] = { w = diamond, scale = p.badges[2].scale }
+        end)
+        if not ok then reportError("equipped diamond", err) end
+    end
+
     -- badges out of the count's way, top-left: "equipped" (E) and the quick slot diamond
-    for _, b in ipairs(p.badges) do
+    for _, b in ipairs(badges) do
         local w = b.w
         pinCanvasSlot(w, 0, 0, COUNT_PAD)
         if valid(w) then
@@ -463,6 +501,12 @@ local function styleEntry(entry)
             -- then moved right and down together
             w.Slot:SetPosition({ X = COUNT_PAD + BADGE_SHIFT, Y = COUNT_PAD + BADGE_SHIFT })
         end
+    end
+
+    -- the favorite star, top-right (defined with the favorites below)
+    if state.syncStar then
+        local ok, err = pcall(state.syncStar, entry, p)
+        if not ok then reportError("favorite star", err) end
     end
 end
 
@@ -679,12 +723,6 @@ end
 -------------------------------------------------------------------------------------------------
 -- Item name above the description
 -------------------------------------------------------------------------------------------------
-
--- Our widgets are named NAME_PREFIX .. base .. "_" .. build .. "_" .. n; this returns the base.
-local function kind(w)
-    if not valid(w) then return nil end
-    return objName(w):match("^" .. NAME_PREFIX .. "(%a+)_")
-end
 
 local function scaleBox(tree, base, scale)
     local s = newWidget("/Script/UMG.ScaleBox", tree, base)
@@ -1560,6 +1598,11 @@ local function showPopup(menu, modal, equipped, unequipLabel, itemAddr)
         modal:Cancel()
         openDetails(menu)
     end)
+    -- Favorite / Unfavorite (defined with the favorites below)
+    if state.favoriteButton then
+        local okF, errF = pcall(state.favoriteButton, menu, modal, panel, like, before, itemAddr)
+        if not okF then reportError("favorite button", errF) end
+    end
 
     local window = findWidget(modal, "Window")
     if valid(window) then
@@ -1670,7 +1713,7 @@ local function onEntryClicked(menu)
         menu:OpenItemActionMenu(item)
         local okSet, errSet = pcall(function() menu[ACTION_ITEM] = item end)
         if not okSet then reportError("item action", errSet) end
-        showPopup(menu, findWidget(menu, "ItemActionModal"), false, unequipLabel)
+        showPopup(menu, findWidget(menu, "ItemActionModal"), false, unequipLabel, addr(item))
         onPopupButton(menu.ToggleQuickUseButton, function() toggleQuickSlot(menu) end)
     end
 end
@@ -2046,12 +2089,355 @@ if POPUP then
     end })
 end
 
+-------------------------------------------------------------------------------------------------
+-- Favorites (Favorites, FavoriteKey, FavoriteIconScale)
+--
+-- A favorite item has a star in the top-right corner of its tile and comes first in its category.
+-- Favorites are kept apart from the game's saves, in favorites.txt in the mod's folder: one line
+-- "<save slot> <item>" per favorite, so every save slot has its own (the slot is the game
+-- instance's GetActiveSaveSlotIndex). The file is written at once on every change.
+-- The game sorts the category's items (SortObjectArrayDirectly, by the items' SortOrder) before it
+-- makes the entries: right after that sort the favorites are moved to the front, keeping their
+-- order, so the entries are made in that order and the grid needs nothing else.
+-- A favorite is set or cleared from the item popup, or with FavoriteKey on its tile.
+-------------------------------------------------------------------------------------------------
+
+if cfg.Favorites ~= false then (function()
+    local STAR = utf8 and utf8.char(0x2605) or "\226\152\133" -- U+2605 black star
+    local STAR_COLOR = { R = 1.0, G = 0.78, B = 0.25, A = 1.0 }
+    -- bySlot[slot][item name] = true; names: the active slot's set
+    local fav = { bySlot = nil, names = {}, slot = nil }
+
+    local source = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+    local modDir = source:match("^@?(.*)[/\\]Scripts[/\\][^/\\]*$") or "ue4ss/Mods/RoyalInventory"
+    local FILE = modDir .. "/favorites.txt"
+
+    local function readFile()
+        fav.bySlot = {}
+        local f = io.open(FILE, "r")
+        if not f then return end
+        for line in f:lines() do
+            local slot, name = line:match("^%s*(%-?%d+)%s+(%S+)%s*$")
+            if slot then
+                slot = tonumber(slot)
+                fav.bySlot[slot] = fav.bySlot[slot] or {}
+                fav.bySlot[slot][name] = true
+            end
+        end
+        f:close()
+    end
+
+    local function writeFile()
+        local f, err = io.open(FILE, "w")
+        if not f then error("cannot write " .. FILE .. ": " .. tostring(err)) end
+        f:write("# Royal Inventory favorites: <save slot> <item>\n")
+        local slots = {}
+        for slot in pairs(fav.bySlot) do slots[#slots + 1] = slot end
+        table.sort(slots)
+        for _, slot in ipairs(slots) do
+            local names = {}
+            for name in pairs(fav.bySlot[slot]) do names[#names + 1] = name end
+            table.sort(names)
+            for _, name in ipairs(names) do f:write(slot, " ", name, "\n") end
+        end
+        f:close()
+    end
+
+    -- the favorites of the save slot the game plays now
+    local function loadFavorites()
+        if not fav.bySlot then readFile() end
+        local gi = FindFirstOf("FS_GameInstance_C")
+        local slot = valid(gi) and gi:GetActiveSaveSlotIndex() or nil
+        fav.slot = slot
+        fav.names = slot and fav.bySlot[slot] or {}
+    end
+
+    local function isFavorite(item)
+        return valid(item) and fav.names[objName(item)] == true
+    end
+
+    -- After the game's sort of the item list of a menu being rebuilt: favorites to the front. Other
+    -- sorts (shop, journal, ...) are left alone: only while a game menu's list is empty (the game
+    -- clears it right before; outside a rebuild it always has at least an empty entry).
+    local function onSorted(arrayParam)
+        local array = arrayParam:get()
+        local items = {}
+        array:ForEach(function(_, elem) items[#items + 1] = elem:get() end)
+        if #items < 2 or className(items[1]) ~= "FS_ItemData_C" then return end
+        local menu = nil
+        for _, m in ipairs(FindAllOf(MENU_CLASS) or {}) do
+            local inv = valid(m) and m.Inventory or nil
+            if valid(inv) and inv:GetChildrenCount() == 0 then menu = m break end
+        end
+        if not menu then return end
+        loadFavorites()
+        local front, back = {}, {}
+        for _, item in ipairs(items) do
+            if isFavorite(item) then front[#front + 1] = item else back[#back + 1] = item end
+        end
+        if #front == 0 or #back == 0 then return end
+        for _, item in ipairs(back) do front[#front + 1] = item end
+        local i = 0
+        array:ForEach(function(_, elem)
+            i = i + 1
+            elem:set(front[i])
+        end)
+        info("favorites first: " .. (#front - #back) .. " of " .. #items)
+    end
+
+    table.insert(hooks, {
+        path = "/Script/LowEntryExtendedStandardLibrary.LowEntryExtendedStandardLibrary:SortObjectArrayDirectly",
+        fn = function() end,
+        post = function(_, arrayParam)
+            local ok, e = pcall(onSorted, arrayParam)
+            if not ok then reportError("favorites sort", e) end
+        end,
+    })
+
+    -- The star on a tile (made once per entry, then shown or hidden). p: the entry's parts.
+    state.syncStar = function(entry, p)
+        local d = p.display
+        local anchor = p.badges and p.badges[1] and p.badges[1].w
+        if not (valid(d) and valid(anchor)) then return end
+        local canvas = anchor:GetParent()
+        if not valid(canvas) then return end
+        local star = nil
+        for i = 0, canvas:GetChildrenCount() - 1 do
+            local c = canvas:GetChildAt(i)
+            if kind(c) == "FavStar" then star = c break end
+        end
+        local wanted = isFavorite(entry.Item)
+        if not star then
+            if not wanted then return end
+            star = newWidget("/Script/CommonUI.CommonTextBlock", d.WidgetTree, "FavStar")
+            local count = p.count
+            if valid(count) then
+                pcall(function() star:SetStyle(count.Style) end)
+                pcall(function() star:SetFont(count.Font) end)
+            end
+            star:SetText(FText(STAR))
+            star:SetColorAndOpacity({ SpecifiedColor = STAR_COLOR, ColorUseRule = 0 })
+            star:SetVisibility(VIS_HIT_TEST_INVISIBLE)
+            canvas:AddChild(star)
+            pinCanvasSlot(star, 1, 0, COUNT_PAD + 1) -- one unit further in than the count
+            local scale = cfg.FavoriteIconScale or 1
+            star:SetRenderTransformPivot({ X = 1, Y = 0 })
+            star:SetRenderScale({ X = scale, Y = scale })
+        end
+        star:SetVisibility(wanted and VIS_HIT_TEST_INVISIBLE or VIS_COLLAPSED)
+    end
+
+    -- Set or clear the favorite, then let the game build the list again (new order, stars).
+    local function toggleFavorite(menu, item)
+        if not (valid(menu) and valid(item)) then return end
+        loadFavorites()
+        if not fav.slot then error("no active save slot") end
+        local name = objName(item)
+        local names = fav.bySlot[fav.slot] or {}
+        fav.bySlot[fav.slot] = names
+        names[name] = (not names[name]) or nil
+        fav.names = names
+        writeFile()
+        info("favorite " .. name .. " in slot " .. fav.slot .. ": " .. tostring(names[name] == true))
+        menu:UpdateInventory()
+    end
+
+    -- Popup button, under Inspect.
+    state.favoriteButton = function(menu, modal, panel, like, before, itemAddr)
+        local entry = entryOf(itemAddr)
+        local item = entry and entry.Item or nil
+        if not valid(item) then return end
+        loadFavorites()
+        local label = isFavorite(item) and (cfg.UnfavoriteLabel or "Unfavorite")
+            or (cfg.FavoriteLabel or "Favorite")
+        local box, button = popupButton(menu, panel, "FavoriteButton", like, label, before)
+        box:SetVisibility(VIS_VISIBLE)
+        pcall(function() buttonSlot(button):GetContent():GetChildAt(0):SetText(FText(label)) end)
+        onPopupButton(button, function()
+            modal:Cancel()
+            local e = entryOf(itemAddr)
+            if e then toggleFavorite(menu, e.Item) end
+        end)
+    end
+
+    -- FavoriteKey on the tile under the mouse.
+    local function onFavoriteClick()
+        local grid = state.grid
+        if not valid(grid) then return end
+        local menu = findOuterOfClass(grid, MENU_CLASS)
+        if not (valid(menu) and addr(menu) == state.menuAddr and menu:IsVisible()) then return end
+        for _, name in ipairs({ "EquipModal", "ItemActionModal", "FS_InspectItem" }) do
+            local w = findWidget(menu, name)
+            local okO, open = pcall(function() return w.IsOpen end)
+            if okO and open == true then return end
+        end
+        for i = 0, grid:GetChildrenCount() - 1 do
+            local e = grid:GetChildAt(i)
+            if valid(e) and e:IsHovered() then
+                local item = e.Item
+                if valid(item) and objName(item) ~= "NullItem" then toggleFavorite(menu, item) end
+                return
+            end
+        end
+    end
+
+    -- The key in FavoriteKey: a UE key name (MiddleMouseButton, F, PageUp, ThumbMouseButton, ...)
+    -- or a UE4SS key name (MIDDLE_MOUSE_BUTTON, PAGE_UP, XBUTTON_ONE, ...); "" turns it off.
+    local ALIASES = {
+        ThumbMouseButton = "XBUTTON_ONE", ThumbMouseButton2 = "XBUTTON_TWO",
+        Enter = "RETURN", SpaceBar = "SPACE", Escape = "ESCAPE", BackSpace = "BACKSPACE",
+        CapsLock = "CAPS_LOCK", Delete = "DEL", Insert = "INS",
+        Left = "LEFT_ARROW", Right = "RIGHT_ARROW", Up = "UP_ARROW", Down = "DOWN_ARROW",
+        ["0"] = "ZERO", ["1"] = "ONE", ["2"] = "TWO", ["3"] = "THREE", ["4"] = "FOUR",
+        ["5"] = "FIVE", ["6"] = "SIX", ["7"] = "SEVEN", ["8"] = "EIGHT", ["9"] = "NINE",
+    }
+    local function keyByName(name)
+        if not Key or type(name) ~= "string" or name == "" then return nil end
+        local snake = name:gsub("(%l)(%u)", "%1_%2"):upper()
+        local tries = { name, ALIASES[name] or name, name:upper(), snake,
+                        (snake:gsub("^NUM_PAD_", "NUM_")) }
+        for i = 1, 5 do
+            local n = tries[i]
+            if Key[n] then return Key[n], n end
+        end
+        return nil
+    end
+
+    local keyName = cfg.FavoriteKey
+    if keyName == nil then keyName = "MiddleMouseButton" end
+    if keyName ~= "" then
+        local key, found = keyByName(keyName)
+        if key then
+            local ok = pcall(RegisterKeyBind, key, function()
+                ExecuteInGameThread(function()
+                    local okC, e = pcall(onFavoriteClick)
+                    if not okC then reportError("favorite key", e) end
+                end)
+            end)
+            info("favorite key " .. tostring(keyName) .. " = " .. tostring(found)
+                .. (ok and "" or " (not registered)"))
+        else
+            reportError("favorite key", "unknown key name in FavoriteKey: " .. tostring(keyName))
+        end
+    end
+end)() end
+
+-------------------------------------------------------------------------------------------------
+-- Weapon slot keys (WeaponSlotKeys)
+--
+-- The keys the player has bound in the game's controls to the weapon slots (EquipWeapon1..3) and
+-- the throwing weapon slots (EquipThrowWeapon1..3) work on the tile under the mouse as well: they
+-- put that weapon into the slot, or take it out when it is there already. The mod runs what the
+-- slot buttons of the game's equip dialog run: the menu's ToggleItemInSlot for its
+-- ItemWe'reActioningOn. The keys are read from the game's mappings on every press, so a key
+-- changed in the controls applies at once.
+-------------------------------------------------------------------------------------------------
+
+if cfg.WeaponSlotKeys ~= false then (function()
+    -- the item's EquipSlot (ItemEquipSlotType) for each action
+    local ACTIONS = { EquipWeapon = 3, EquipThrowWeapon = 2 }
+    local ACTION_ITEM_PROP = "ItemWe'reActioningOn"
+
+    -- slot type and index (0-based) of the action the key is bound to, or nil
+    local function slotForKey(menu, keyName)
+        local found = nil
+        local function scan(mappings)
+            if found or not mappings then return end
+            mappings:ForEach(function(_, elem)
+                if found then return end
+                local m = elem:get()
+                if m.Key.KeyName:ToString() == keyName then
+                    local action, n = m.ActionName:ToString():match("^(%a+)(%d)$")
+                    if action and ACTIONS[action] then found = { ACTIONS[action], tonumber(n) - 1 } end
+                end
+            end)
+        end
+        local pc = menu:GetOwningPlayer()
+        if valid(pc) and valid(pc.PlayerInput) then pcall(scan, pc.PlayerInput.ActionMappings) end
+        local settings = StaticFindObject("/Script/Engine.Default__InputSettings")
+        if valid(settings) then pcall(scan, settings.ActionMappings) end
+        if found then return found[1], found[2] end
+        return nil
+    end
+
+    local function modalOpen(menu, name)
+        local w = findWidget(menu, name)
+        if not valid(w) then return false end
+        local ok, open = pcall(function() return w.IsOpen end)
+        return ok and open == true
+    end
+
+    local function onSlotKey(keyName)
+        local grid = state.grid
+        if not valid(grid) then return end
+        local menu = findOuterOfClass(grid, MENU_CLASS)
+        if not (valid(menu) and addr(menu) == state.menuAddr) then return end
+        if not menu:IsVisible() then return end
+        local entry = nil
+        for i = 0, grid:GetChildrenCount() - 1 do
+            local e = grid:GetChildAt(i)
+            if valid(e) and e:IsHovered() then entry = e break end
+        end
+        if not entry then return end
+        if modalOpen(menu, "EquipModal") or modalOpen(menu, "ItemActionModal")
+            or modalOpen(menu, "FS_InspectItem") then return end
+        local slotType, index = slotForKey(menu, keyName)
+        if slotType then -- a slot past the game's count (another mod may set fewer)
+            local balance = StaticFindObject("/Game/Player/PlayerBalance.PlayerBalance")
+            local prop = ({ [1] = "AccessorySlotCount", [2] = "DaggerSlotCount", [3] = "WeaponSlotCount" })[slotType]
+            if valid(balance) and prop and index >= balance[prop] then return end
+        end
+        info("slot key " .. keyName .. " over " .. objName(entry.Item) .. ": " .. tostring(slotType) .. " " .. tostring(index))
+        if not slotType then return end
+        local item = entry.Item
+        if not (valid(item) and item.Equippable and item.EquipSlot == slotType) then
+            info("slot key " .. keyName .. ": " .. objName(item) .. " does not go into that slot")
+            return
+        end
+        menu[ACTION_ITEM_PROP] = item
+        menu:ToggleItemInSlot(index)
+        info("slot key " .. keyName .. ": " .. objName(item) .. " toggled in slot " .. index
+            .. " (type " .. slotType .. ")")
+    end
+
+    -- UE key names and the UE4SS keys for them: the keys a slot is likely bound to
+    local keys = {}
+    local DIGITS = { "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" }
+    local DIGITS_UE4SS = { "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE" }
+    for i, d in ipairs(DIGITS) do
+        keys[d] = DIGITS_UE4SS[i]
+        keys["NumPad" .. d] = "NUM_" .. DIGITS_UE4SS[i]
+    end
+    for c = string.byte("A"), string.byte("Z") do keys[string.char(c)] = string.char(c) end
+    for i = 1, 12 do keys["F" .. i] = "F" .. i end
+
+    local bound = 0
+    for ueName, keyName in pairs(keys) do
+        local key = Key and Key[keyName]
+        if key then
+            local ok = pcall(RegisterKeyBind, key, function()
+                ExecuteInGameThread(function()
+                    local okKey, e = pcall(onSlotKey, ueName)
+                    if not okKey then reportError("weapon slot key", e) end
+                end)
+            end)
+            if ok then bound = bound + 1 end
+        end
+    end
+    info("weapon slot keys: listening to " .. bound .. " keys")
+end)() end
+
 local function tryHooks()
     local left = 0
     for _, h in ipairs(hooks) do
         if not h.done then
             if valid(StaticFindObject(h.path)) then
-                local ok, err = pcall(RegisterHook, h.path, h.fn)
+                local ok, err
+                if h.post then
+                    ok, err = pcall(RegisterHook, h.path, h.fn, h.post)
+                else
+                    ok, err = pcall(RegisterHook, h.path, h.fn)
+                end
                 if ok then
                     h.done = true
                     info("hooked " .. h.path)
