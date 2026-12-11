@@ -1,8 +1,8 @@
--- Royal Inventory settings.
+-- Vanilla Better Inventory settings.
 -- The grid always fills the width of the list, so the tile size follows from Columns.
 -- Gap and paddings are in units of a tile 80 wide (they scale together with the tiles).
--- With UE4SS hot reload on, changes apply after Ctrl+R (or on save, with auto reloading);
--- otherwise restart the game.
+-- Restart the game after changing settings or updating this library-backed port.
+-- With Vanilla Mod Menu installed these settings are also available in Options -> Mods.
 return {
     -- Tiles in a row.
     Columns = 8,
@@ -59,15 +59,15 @@ return {
     StatLines = true,
 
     -- Keyboard keys that switch the inventory category, instead of the game's 1 and 2.
-    -- Key names as in UE4SS (Q, E, Tab, PageUp, ...). "" = keep the game's key.
+    -- Key names as in UE4SS (A, D, Tab, PageUp, ...). "" = keep the game's key.
     -- The gamepad keeps its own buttons (LB / RB).
-    PreviousCategoryKey = "Q",
-    NextCategoryKey = "E",
+    PreviousCategoryKey = "A",
+    NextCategoryKey = "D",
 
     -- Keyboard keys that turn the item in the inspect window, instead of the game's [ and ].
     -- "" = keep the game's key.
-    RotateLeftKey = "Q",
-    RotateRightKey = "E",
+    RotateLeftKey = "A",
+    RotateRightKey = "D",
 
     -- true: a click on an item opens a small popup at the mouse (equip slots, or Use and Add To
     -- Quick Slots; Unequip and Inspect) instead of the item's inspect window; Inspect opens it.
@@ -85,6 +85,27 @@ return {
     -- true: Left / Right (arrows and d-pad) move between tiles instead of paging the list.
     -- Page Up / Page Down still page.
     FreeLeftRight = true,
+
+    -- Favorites (built in; ignored while the standalone Mark Favorite Items mod is enabled).
+    -- Keyboard key that marks the selected item as a favorite (UE4SS key name after "Key.").
+    FavoriteKey = Key.F,
+
+    -- Gamepad button for the same action. "" = no gamepad button.
+    GamepadFavoriteKey = "Gamepad_RightThumbstick",
+
+    -- true: favorite items go first in the list.
+    SortFavoritesToTop = true,
+
+    -- true: put FavoritePrefix before the favorite item's name.
+    ApplyPrefix = true,
+    FavoritePrefix = "★",
+
+    -- true: paint the favorite's star and heading with FavColor.
+    ApplyColor = true,
+    FavColor = {R = 0.85, G = 0.69, B = 0.25, A = 1},
+
+    -- true: play the menu click when a favorite is toggled.
+    PlaySound = true,
 
     -- true: write service messages to ue4ss\UE4SS.log (for debugging).
     Debug = false,

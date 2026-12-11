@@ -1,5 +1,7 @@
 # Royal Inventory for Queen's Domain
 
+> **Branch `vanilla-ui-library`: Vanilla Better Inventory.** This branch holds Vanilla Better Inventory, a port of Royal Inventory 1.0.2 onto Vanilla UI Library. The mod folder is `VanillaBetterInventory` (it replaces `RoyalInventory`; do not run both), it needs Vanilla UI Library (API 1.4.7 or later) next to it in `ue4ss\Mods`, and its settings can be changed in game with Vanilla Mod Menu. See `VanillaBetterInventory/README.ru.txt`. The rest of this README describes the original Royal Inventory; `install.ps1` still installs the `RoyalInventory` folder.
+
 A UE4SS Lua mod for **Queen's Domain**. The inventory in the Status & Inventory menu is a long list with one row per item, so with a lot of items you scroll a lot. Royal Inventory shows it as a grid of square tiles instead, and makes the menu around it easier to use, while everything keeps the game's own look: the mod reuses the game's widgets, styles and texts.
 
 ## What it does

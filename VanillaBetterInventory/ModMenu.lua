@@ -1,0 +1,66 @@
+-- Vanilla Mod Menu manifest for Vanilla Better Inventory. Labels and tooltips are in lang/*.lang.
+-- Changes apply the next time the inventory opens. Keys patched into the game's input need a restart.
+local letters = {"A", "D", "Q", "E", "Z", "C", ""}
+return {
+    title = "Vanilla Better Inventory",
+    file = "Scripts/config.lua",
+    options = {
+        {key = "Columns", type = "integer", min = 4, max = 14, step = 1, default = 8},
+        {key = "Gap", type = "integer", min = 0, max = 16, step = 1, default = 4},
+        {key = "IconPadding", type = "integer", min = 0, max = 20, step = 1, default = 6},
+        {key = "CountPadding", type = "integer", min = 0, max = 12, step = 1, default = 2},
+        {key = "CountBottomPadding", type = "integer", min = -20, max = 20, step = 1, default = -10},
+        {key = "BadgeShift", type = "integer", min = 0, max = 20, step = 1, default = 5},
+        {key = "EquippedIconScale", type = "float", min = 0.3, max = 2, step = 0.05, default = 0.67},
+        {key = "QuickSlotIconScale", type = "float", min = 0.5, max = 4, step = 0.1, default = 2},
+        {key = "CategoryIconScale", type = "float", min = 0.3, max = 1.5, step = 0.05, default = 0.7},
+
+        {key = "ShowTitle", type = "boolean", default = true},
+        {key = "TitleSpacing", type = "integer", min = 0, max = 30, step = 1, default = 6},
+        {key = "DescriptionPanelHeight", type = "float", min = 0.5, max = 2.5, step = 0.05, default = 1.25},
+        {key = "DescriptionScale", type = "float", min = 0.4, max = 1.5, step = 0.02, default = 0.72},
+        {key = "StatsScale", type = "float", min = 0.4, max = 1.5, step = 0.05, default = 0.8},
+        {key = "LevelNextToTitle", type = "boolean", default = true},
+        {key = "ShowLevelLabel", type = "boolean", default = false},
+        {key = "StatLines", type = "boolean", default = true},
+        {key = "CompactStatus", type = "boolean", default = true},
+
+        {key = "PreviousCategoryKey", type = "choice", values = letters, default = "A", requiresRestart = true},
+        {key = "NextCategoryKey", type = "choice", values = letters, default = "D", requiresRestart = true},
+        {key = "RotateLeftKey", type = "choice", values = letters, default = "A", requiresRestart = true},
+        {key = "RotateRightKey", type = "choice", values = letters, default = "D", requiresRestart = true},
+        {key = "FreeLeftRight", type = "boolean", default = true, requiresRestart = true},
+        {key = "ItemPopup", type = "boolean", default = true},
+        {key = "PopupScale", type = "float", min = 0.5, max = 1.5, step = 0.05, default = 0.8},
+
+        {key = "FavoriteKey", type = "choice", values = {"F", "R", "G", "T", "V", "X", "C", "Z"}, default = "F", requiresRestart = true},
+        {key = "GamepadFavoriteKey", type = "choice", values = {"Gamepad_RightThumbstick", "Gamepad_LeftThumbstick", ""},
+            default = "Gamepad_RightThumbstick"},
+        {key = "SortFavoritesToTop", type = "boolean", default = true},
+        {key = "ApplyPrefix", type = "boolean", default = true},
+        {key = "FavoritePrefix", type = "text", default = "★"},
+        {key = "ApplyColor", type = "boolean", default = true},
+        {key = "PlaySound", type = "boolean", default = true},
+
+        {key = "Debug", type = "boolean", default = false},
+    },
+    columns = 1,
+    screens = {
+        main = {"[grid]", "[details]", "[controls]", "[favorites]", "Debug"},
+        grid = {"Columns", "Gap", "IconPadding", "CountPadding", "CountBottomPadding", "BadgeShift",
+            "EquippedIconScale", "QuickSlotIconScale", "CategoryIconScale"},
+        details = {"ShowTitle", "TitleSpacing", "DescriptionPanelHeight", "DescriptionScale", "StatsScale",
+            "LevelNextToTitle", "ShowLevelLabel", "StatLines", "CompactStatus"},
+        controls = {"PreviousCategoryKey", "NextCategoryKey", "RotateLeftKey", "RotateRightKey",
+            "FreeLeftRight", "ItemPopup", "PopupScale"},
+        favorites = {"FavoriteKey", "GamepadFavoriteKey", "SortFavoritesToTop", "ApplyPrefix",
+            "FavoritePrefix", "ApplyColor", "PlaySound"},
+    },
+    layout = {
+        ["[grid]"] = {fullWidth = true},
+        ["[details]"] = {fullWidth = true},
+        ["[controls]"] = {fullWidth = true},
+        ["[favorites]"] = {fullWidth = true},
+        ["<reset>"] = {fullWidth = true},
+    },
+}
