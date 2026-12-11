@@ -11,6 +11,7 @@ return {
         {key = "CountPadding", type = "integer", min = 0, max = 12, step = 1, default = 2},
         {key = "CountBottomPadding", type = "integer", min = -20, max = 20, step = 1, default = -10},
         {key = "BadgeShift", type = "integer", min = 0, max = 20, step = 1, default = 5},
+        {key = "EquippedDiamond", type = "boolean", default = true},
         {key = "EquippedIconScale", type = "float", min = 0.3, max = 2, step = 0.05, default = 0.67},
         {key = "QuickSlotIconScale", type = "float", min = 0.5, max = 4, step = 0.1, default = 2},
         {key = "CategoryIconScale", type = "float", min = 0.3, max = 1.5, step = 0.05, default = 0.7},
@@ -49,7 +50,7 @@ return {
     screens = {
         main = {"[grid]", "[details]", "[controls]", "[favorites]", "Debug"},
         grid = {"Columns", "Gap", "IconPadding", "CountPadding", "CountBottomPadding", "BadgeShift",
-            "EquippedIconScale", "QuickSlotIconScale", "CategoryIconScale"},
+            "EquippedDiamond", "EquippedIconScale", "QuickSlotIconScale", "CategoryIconScale"},
         details = {"ShowTitle", "TitleSpacing", "DescriptionPanelHeight", "DescriptionScale", "StatsScale",
             "LevelNextToTitle", "ShowLevelLabel", "StatLines", "CompactStatus"},
         controls = {"PreviousCategoryKey", "NextCategoryKey", "RotateLeftKey", "RotateRightKey",

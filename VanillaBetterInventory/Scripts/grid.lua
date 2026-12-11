@@ -37,6 +37,16 @@ return function(c)
                         w:SetRenderScale({X = cfg.QuickSlotIconScale or 2, Y = cfg.QuickSlotIconScale or 2})
                     end,
                     slot = {autoSize = true, position = {X = corner, Y = corner}}},
+                -- EquippedDiamond (Royal Inventory 1.1.0): an equipped item gets the quick slot
+                -- diamond instead of the "E". Equippable items never go to the quick slots, so
+                -- the two diamonds never meet on a tile.
+                {id = "equippedDiamond", class = "Image", style = display.QuickSelectIcon,
+                    setup = function(w)
+                        w:SetRenderTransformPivot({X = 0, Y = 0})
+                        w:SetRenderScale({X = cfg.QuickSlotIconScale or 2, Y = cfg.QuickSlotIconScale or 2})
+                        w:SetVisibility(1)
+                    end,
+                    slot = {autoSize = true, position = {X = corner, Y = corner}}},
             },
         })
         return {widget = root, refs = refs}
@@ -135,7 +145,14 @@ return function(c)
             r.count:SetText(d.Count:GetText())
             r.count:SetVisibility(d.Count:GetVisibility())
             r.equipped:SetText(d.EquippedIcon:GetText())
-            r.equipped:SetVisibility(d.EquippedIcon:GetVisibility())
+            local equipped = d.EquippedIcon:GetVisibility()
+            if cfg.EquippedDiamond == false then
+                r.equipped:SetVisibility(equipped)
+                r.equippedDiamond:SetVisibility(1)
+            else
+                r.equipped:SetVisibility(1)
+                r.equippedDiamond:SetVisibility((equipped == 1 or equipped == 2) and 1 or 3)
+            end
             r.quick:SetVisibility(d.QuickSelectIcon:GetVisibility())
         end
         local function place(entry, index)

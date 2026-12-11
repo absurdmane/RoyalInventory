@@ -21,8 +21,12 @@ return {
     -- room under the digits, so 0 still leaves a gap; negative values move the count lower.
     CountBottomPadding = -10,
 
+    -- true: an equipped item is marked with the same diamond as an item in the quick slot;
+    -- false: with the game's "E".
+    EquippedDiamond = true,
+
     -- Size of the badges in the top-left corner, relative to the game's own:
-    -- "E" (equipped) and the diamond (item in the quick slot).
+    -- "E" (equipped, when EquippedDiamond is false) and the diamond.
     EquippedIconScale = 0.67,
     QuickSlotIconScale = 2,
 
