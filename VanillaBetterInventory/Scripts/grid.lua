@@ -46,7 +46,11 @@ return function(c)
         local scroll = original:GetParent()
         local scaler, refs = ui:build(menu, {
             class = "ScaleBox", setup = function(w) w:SetStretch(3) end,
-            children = {{id = "width", class = "SizeBox", children = {{id = "grid", class = "UniformGridPanel", slot={hAlign=1}, setup = function(w)
+            -- The SizeBox is always Columns tiles wide, so a category with one or two items is
+            -- scaled like a full one (Royal Inventory 1.0.3) instead of stretched over the list.
+            children = {{id = "width", class = "SizeBox", setup = function(w)
+                w:SetMinDesiredWidth(columns * (80 + gap * 2))
+            end, children = {{id = "grid", class = "UniformGridPanel", slot={hAlign=1}, setup = function(w)
                 w:SetSlotPadding({Left = gap, Top = gap, Right = gap, Bottom = gap})
                 w:SetMinDesiredSlotWidth(80 + gap * 2)
                 w:SetMinDesiredSlotHeight(80 + gap * 2)
@@ -184,7 +188,6 @@ return function(c)
             if not filter and not predicate and not sort and not sortedBefore then return end
             sortedBefore = sort
             filter = predicate
-            refs.width:SetMinDesiredWidth(predicate and columns * (80 + gap * 2) or 0)
             local visible, first, selected = 0, nil, nil
             local ordered, regular = {}, {}
             for i = 0, grid:GetChildrenCount() - 1 do

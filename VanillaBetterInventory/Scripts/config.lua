@@ -86,6 +86,10 @@ return {
     -- Page Up / Page Down still page.
     FreeLeftRight = true,
 
+    -- true: the keys bound to the weapon slots in the game's controls (and to the throwing weapon
+    -- slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
+    WeaponSlotKeys = true,
+
     -- Favorites (built in; ignored while the standalone Mark Favorite Items mod is enabled).
     -- Keyboard key that marks the selected item as a favorite (UE4SS key name after "Key.").
     FavoriteKey = Key.F,

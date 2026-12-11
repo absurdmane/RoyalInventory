@@ -14,7 +14,7 @@ return function(c)
         local inspect = find(menu, "FS_InspectItem")
         local switcher = find(inspect, "ItemTypeSwitcher")
         local equip, consume = find(menu, "EquipModal"), find(menu, "ItemActionModal")
-        local popups, pinned, detailsWanted = {}, nil, false
+        local popups, pinned, detailsWanted, target = {}, nil, false, nil
         local function pin()
             if pinned and shown(consume) and not c.same(menu["ItemWe'reActioningOn"], pinned) then
                 menu["ItemWe'reActioningOn"] = pinned
@@ -59,6 +59,9 @@ return function(c)
             scope:keep(assert(ui:wrap(cancel, controls, {copyLayout = true})))
             scope:keep(ui:onActivate(refs.unequip, function()
                 modal:Cancel()
+                -- The game unequips its SelectedItem, which follows the mouse across other tiles
+                -- on the way to the popup: set it back first (Royal Inventory 1.0.4).
+                if c.valid(target) then menu.SelectedItem = target end
                 menu:UnequipSelectedItem()
             end))
             scope:keep(ui:onActivate(refs.inspect, function()
@@ -151,6 +154,7 @@ return function(c)
             end
             if not hasActions then panels.details(); return end
             local item = menu.SelectedItem
+            target = item
             local equipped = page == 1 and available(find(inspect, "Unequip"))
             c.edit(scope, inspect, "Visibility", 1)
             inspect:Close_Internal()

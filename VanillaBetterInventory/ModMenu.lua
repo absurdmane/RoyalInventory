@@ -30,6 +30,7 @@ return {
         {key = "RotateLeftKey", type = "choice", values = letters, default = "A", requiresRestart = true},
         {key = "RotateRightKey", type = "choice", values = letters, default = "D", requiresRestart = true},
         {key = "FreeLeftRight", type = "boolean", default = true, requiresRestart = true},
+        {key = "WeaponSlotKeys", type = "boolean", default = true},
         {key = "ItemPopup", type = "boolean", default = true},
         {key = "PopupScale", type = "float", min = 0.5, max = 1.5, step = 0.05, default = 0.8},
 
@@ -52,7 +53,7 @@ return {
         details = {"ShowTitle", "TitleSpacing", "DescriptionPanelHeight", "DescriptionScale", "StatsScale",
             "LevelNextToTitle", "ShowLevelLabel", "StatLines", "CompactStatus"},
         controls = {"PreviousCategoryKey", "NextCategoryKey", "RotateLeftKey", "RotateRightKey",
-            "FreeLeftRight", "ItemPopup", "PopupScale"},
+            "FreeLeftRight", "WeaponSlotKeys", "ItemPopup", "PopupScale"},
         favorites = {"FavoriteKey", "GamepadFavoriteKey", "SortFavoritesToTop", "ApplyPrefix",
             "FavoritePrefix", "ApplyColor", "PlaySound"},
     },

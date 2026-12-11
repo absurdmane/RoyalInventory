@@ -19,6 +19,7 @@ local attachInput = dofile(scripts .. "input.lua")(ui, cfg)
 local attachHints = dofile(scripts .. "hints.lua")
 local attachFilters = dofile(scripts .. "filters.lua")
 local classify = dofile(scripts .. "item_types.lua")
+local attachSlotKeys = dofile(scripts .. "slot_keys.lua")
 local keycap = dofile(scripts .. "../../VanillaUILibrary/Scripts/keycap.lua")
 local textures = {}
 local function texture(owner, name)
@@ -90,6 +91,9 @@ end)
 if not subscribed then print("[VanillaBetterInventory] Live settings unavailable: " .. tostring(reason) .. "\n") end
 -- Install Blueprint handlers once a real menu has been constructed and its
 -- UFunctions are executable. The screen subscription also covers a mod reload.
+attachSlotKeys(c, function()
+    if active and c.valid(active.menu) and active.grid then return active.menu, active.grid.grid end
+end)
 local installed = false
 local function install()
     if installed then return end
@@ -100,7 +104,7 @@ local function install()
         local id = menu:GetAddress()
         if not active or active.id ~= id then
             if active then release(active.id) end
-            local s = {id = id, scope = ui:scope(), dirty = true}
+            local s = {id = id, menu = menu, scope = ui:scope(), dirty = true}
             local ok, why = xpcall(function()
                 s.grid = attachGrid(menu, s.scope)
                 s.panels = attachPanels(menu, s.scope)
