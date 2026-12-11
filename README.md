@@ -18,6 +18,9 @@ A UE4SS Lua mod for **Queen's Domain**. The inventory in the Status & Inventory 
 - A more compact menu: the level with EXP to next and total EXP in one row, the coins under it, resistances named by the status ("Poison" for "Poison Res", in the game's language); no bottom bar, so the list is taller, and the button hints are in the top bar.
 - Left / Right move between tiles instead of paging the list (Page Up / Page Down still page).
 - Q / E switch the category (the game's 1 / 2; configurable).
+- Favorites: the Favorite button in the item popup, or the middle mouse button on a tile (configurable), marks an item. A favorite has a star on its tile and comes first in the list (in the all-items category, at the top of the whole list). Every save slot has its own favorites, kept in `favorites.txt` in the mod's folder, not in the game's saves.
+- The keys bound to the weapon slots in the game's controls (and to the throwing weapon slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
+- Equipped items are marked with the same diamond as items in the quick slot, instead of the "E".
 
 Selection, using and equipping items are still done by the game.
 
@@ -39,7 +42,7 @@ From a clone of this repository you can run `install.ps1` instead of step 2: it 
 | `IconPadding` | `6` | space between the tile's edge and the icon |
 | `CountPadding` | `2` | space between the tile's edge and the count / badges |
 | `CountBottomPadding` | `-10` | space between the tile's bottom and the count's text line (negative = lower) |
-| `EquippedIconScale` | `0.67` | size of the "E" (equipped) badge relative to the game's |
+| `EquippedDiamond` | `true` | an equipped item is marked with the quick slot diamond instead of the game's "E" |
 | `QuickSlotIconScale` | `2` | size of the quick slot diamond relative to the game's |
 | `BadgeShift` | `5` | both badges are moved this much right and down from the top-left corner |
 | `CategoryIconScale` | `0.7` | size of the category icons above the list, `1` = unchanged |
@@ -57,6 +60,10 @@ From a clone of this repository you can run `install.ps1` instead of step 2: it 
 | `PopupScale` | `0.8` | size of the popup relative to the game's dialogs |
 | `CompactStatus` | `true` | level and EXP in one row, coins in the stats panel, short resistance names, no bottom bar (button hints in the top bar) |
 | `FreeLeftRight` | `true` | Left / Right move between tiles instead of paging the list |
+| `WeaponSlotKeys` | `true` | the weapon slot keys put the weapon under the mouse into that slot or take it out |
+| `Favorites` | `true` | favorites: star on the tile, first in the list, saved per save slot in `favorites.txt` |
+| `FavoriteKey` | `"MiddleMouseButton"` | key that sets or clears the favorite on the tile under the mouse (UE key names: `MiddleMouseButton`, `ThumbMouseButton`, `F`, `PageUp`, ...); `""` = only the popup button |
+| `FavoriteIconScale` | `0.8` | size of the star relative to the item count's text |
 | `Debug` | `false` | write service messages to `ue4ss\UE4SS.log` |
 
 ## How it works

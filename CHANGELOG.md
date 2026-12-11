@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+- Favorites: the Favorite button in the item popup, or the middle mouse button on a tile (configurable), marks an item. A favorite has a star on its tile and comes first in the list. Every save slot has its own favorites, kept in favorites.txt in the mod's folder, not in the game's saves.
+- The keys bound to the weapon slots in the game's controls (and to the throwing weapon slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
+- Equipped items are marked with the same diamond as items in the quick slot, instead of the "E" (configurable).
+
+## 1.0.4
+
+- The Unequip and Inspect buttons in the item popup work again.
+
+## 1.0.3
+
+- With only one or two items in a category, the tiles are no longer stretched over the whole list.
+
 ## 1.0.2
 
 - Fixed a rare crash when clicking an item in the inventory.
