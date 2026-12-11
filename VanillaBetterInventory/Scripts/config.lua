@@ -1,8 +1,8 @@
--- Royal Inventory settings.
+-- Vanilla Better Inventory settings.
 -- The grid always fills the width of the list, so the tile size follows from Columns.
 -- Gap and paddings are in units of a tile 80 wide (they scale together with the tiles).
--- With UE4SS hot reload on, changes apply after Ctrl+R (or on save, with auto reloading);
--- otherwise restart the game.
+-- Restart the game after changing settings or updating this library-backed port.
+-- With Vanilla Mod Menu installed these settings are also available in Options -> Mods.
 return {
     -- Tiles in a row.
     Columns = 8,
@@ -25,7 +25,9 @@ return {
     -- false: with the game's "E".
     EquippedDiamond = true,
 
-    -- Size of the diamond in the top-left corner, relative to the game's own.
+    -- Size of the badges in the top-left corner, relative to the game's own:
+    -- "E" (equipped, when EquippedDiamond is false) and the diamond.
+    EquippedIconScale = 0.67,
     QuickSlotIconScale = 2,
 
     -- Both badges are moved this much right and down from the top-left corner.
@@ -61,15 +63,15 @@ return {
     StatLines = true,
 
     -- Keyboard keys that switch the inventory category, instead of the game's 1 and 2.
-    -- Key names as in UE4SS (Q, E, Tab, PageUp, ...). "" = keep the game's key.
+    -- Key names as in UE4SS (A, D, Tab, PageUp, ...). "" = keep the game's key.
     -- The gamepad keeps its own buttons (LB / RB).
-    PreviousCategoryKey = "Q",
-    NextCategoryKey = "E",
+    PreviousCategoryKey = "A",
+    NextCategoryKey = "D",
 
     -- Keyboard keys that turn the item in the inspect window, instead of the game's [ and ].
     -- "" = keep the game's key.
-    RotateLeftKey = "Q",
-    RotateRightKey = "E",
+    RotateLeftKey = "A",
+    RotateRightKey = "D",
 
     -- true: a click on an item opens a small popup at the mouse (equip slots, or Use and Add To
     -- Quick Slots; Unequip and Inspect) instead of the item's inspect window; Inspect opens it.
@@ -92,18 +94,26 @@ return {
     -- slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
     WeaponSlotKeys = true,
 
-    -- true: favorites. A favorite item has a star on its tile and comes first in its category;
-    -- every save slot has its own favorites, kept in favorites.txt in the mod's folder (not in the
-    -- game's saves). Set or clear one with the Favorite button in the item popup, or with
-    -- FavoriteKey on its tile.
-    Favorites = true,
+    -- Favorites (built in; ignored while the standalone Mark Favorite Items mod is enabled).
+    -- Keyboard key that marks the selected item as a favorite (UE4SS key name after "Key.").
+    FavoriteKey = Key.F,
 
-    -- The key that sets or clears the favorite on the tile under the mouse. Key names as in UE
-    -- (MiddleMouseButton, ThumbMouseButton, F, PageUp, ...); "" = only the popup button.
-    FavoriteKey = "MiddleMouseButton",
+    -- Gamepad button for the same action. "" = no gamepad button.
+    GamepadFavoriteKey = "Gamepad_RightThumbstick",
 
-    -- Size of the star, relative to the item count's text.
-    FavoriteIconScale = 0.8,
+    -- true: favorite items go first in the list.
+    SortFavoritesToTop = true,
+
+    -- true: put FavoritePrefix before the favorite item's name.
+    ApplyPrefix = true,
+    FavoritePrefix = "★",
+
+    -- true: paint the favorite's star and heading with FavColor.
+    ApplyColor = true,
+    FavColor = {R = 0.85, G = 0.69, B = 0.25, A = 1},
+
+    -- true: play the menu click when a favorite is toggled.
+    PlaySound = true,
 
     -- true: write service messages to ue4ss\UE4SS.log (for debugging).
     Debug = false,
