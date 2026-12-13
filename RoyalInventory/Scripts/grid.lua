@@ -1,9 +1,6 @@
 -- Reuse VUL-built tile visuals; the game still owns entries, items and focus.
 return function(c)
     local ui, cfg = c.ui, c.cfg
-    local scripts = debug.getinfo(1,"S").source:match("^@(.+[/\\])")
-    local qol = io.open(scripts.."../../VanillaQoL/Scripts/main.lua","r")
-    if qol then qol:close() end
     local columns = math.max(1, math.floor(cfg.Columns or 8))
     local gap = math.max(0, cfg.Gap or 4) / 2
     local padding = math.max(0, cfg.CountPadding or 2)
@@ -71,19 +68,6 @@ return function(c)
         local filter, scheduled, alive = nil, false, true
         local hidden = {}
         local fav = c.favorites
-        local badgeCanvases = {}
-        local function alignShortcut(label)
-            local host = label:GetParent()
-            if not c.valid(host) then return end
-            local canvas = host:GetParent()
-            local view = c.valid(canvas) and badgeCanvases[canvas:GetAddress()]
-            if not view or not c.valid(label.Slot) then return end
-            local lease = ModRef:GetSharedVariable("VanillaUILibrary.mount/"..label.Slot:GetAddress())
-            if lease and lease:match("/quick%-slot$") then
-                c.edit(view.scope,label.Slot,"HorizontalAlignment",3)
-                c.edit(view.scope,label,"Pivot",{X=1,Y=0})
-            end
-        end
         local function mark(view)
             local marked = fav.ids[view.entry.Item:GetFName():ToString()]
             local prefix = fav.options.ApplyPrefix and fav.options.FavoritePrefix or ""
@@ -168,17 +152,6 @@ return function(c)
             c.mount(view.scope, display.Icon:GetParent(), "tile", view.widget,
                 {anchors = fill, offsets = {Left = 0, Top = -lift, Right = 0, Bottom = -lift}, zOrder = 0})
             displays[display:GetAddress()] = view
-            if qol and entry.Item.Consumable then
-                local canvas = display.Icon:GetParent()
-                view.badgeCanvasId = canvas:GetAddress()
-                badgeCanvases[view.badgeCanvasId] = view
-                for i=0,canvas:GetChildrenCount()-1 do
-                    local host = canvas:GetChildAt(i)
-                    if host:GetClass():GetFName():ToString()=="HorizontalBox" then
-                        for j=0,host:GetChildrenCount()-1 do alignShortcut(host:GetChildAt(j)) end
-                    end
-                end
-            end
             mark(view)
             update(view, true)
         end
@@ -226,10 +199,6 @@ return function(c)
             -- Release moved cells as a group before reusing them in the new order.
             for i, v in ipairs(views) do
                 if v.scope and (i > count or not c.same(v.entry,grid:GetChildAt(i-1))) then
-                    if v.badgeCanvasId then
-                        badgeCanvases[v.badgeCanvasId] = nil
-                        v.badgeCanvasId = nil
-                    end
                     displays[v.display:GetAddress()] = nil
                     local id = v.entry:GetAddress()
                     if hidden[id] and c.valid(v.entry) then v.entry:SetVisibility(hidden[id]) end
@@ -259,13 +228,6 @@ return function(c)
                 if not view or view.slot ~= entry.Slot:GetAddress() then deferRefresh() end
             end
         end, true))
-        if qol then
-            -- VUL sets the quick-slot badge's size after mounting it in its shared host.
-            scope:keep(ui:watch("/Script/UMG.HorizontalBoxSlot:SetSize", function(ref)
-                local label = ref:get().Content
-                if c.valid(label) then alignShortcut(label) end
-            end,true))
-        end
         for _, event in ipairs({"Refresh", "RefreshQS", "UpdateItemCount", "UpdateEquippedBadge"}) do
             scope:keep(ui:watch("/Game/UI/Menus/StatusMenu/ItemDisplay.ItemDisplay_C:" .. event, function(ref)
                 local view = displays[ref:get():GetAddress()]
