@@ -95,8 +95,11 @@ return {
     WeaponSlotKeys = true,
 
     -- Favorites (built in; ignored while the standalone Mark Favorite Items mod is enabled).
-    -- Keyboard key that marks the selected item as a favorite (UE4SS key name after "Key.").
-    FavoriteKey = Key.F,
+    -- Key that sets or clears the favorite: a keyboard key works on the selected item, a mouse
+    -- button (MiddleMouseButton, ThumbMouseButton) on the tile under the mouse. UE key names
+    -- (F, PageUp, MiddleMouseButton, ...) or UE4SS ones (PAGE_UP, XBUTTON_ONE, ...);
+    -- "" = only the popup button.
+    FavoriteKey = "F",
 
     -- Gamepad button for the same action. "" = no gamepad button.
     GamepadFavoriteKey = "Gamepad_RightThumbstick",

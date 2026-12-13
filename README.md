@@ -18,7 +18,7 @@ A UE4SS Lua mod for **Queen's Domain**. The inventory in the Status & Inventory 
 - A / D switch the category (the game's 1 / 2; configurable).
 - Category filters: a column of icons left of the list narrows the category to healing, cures, buffs or other items, or to slash, blunt, pierce, magic or energy weapons.
 - Controller support: the gamepad keeps LB / RB for the category, LT / RT switch the filters, and the right stick (R3, configurable) marks a favorite.
-- Favorites: the Favorite button in the item popup, or F on the selected item (configurable), marks an item. A favorite has a star on its tile and comes first in the list (in the all-items category, at the top of the whole list). The favorites are kept in `favorites_vul.txt` in the mod's folder, not in the game's saves, and are shared by all save slots; on the first run the favorites from 1.1's `favorites.txt` (all save slots) are taken over, and that file is left as it is.
+- Favorites: the Favorite button in the item popup, or F on the selected item (configurable; a mouse button such as `MiddleMouseButton` works on the tile under the mouse), marks an item. A favorite has a star on its tile and comes first in the list (in the all-items category, at the top of the whole list). The favorites are kept in `favorites_vul.txt` in the mod's folder, not in the game's saves, and are shared by all save slots; on the first run the favorites from 1.1's `favorites.txt` (all save slots) are taken over, and that file is left as it is.
 - The keys bound to the weapon slots in the game's controls (and to the throwing weapon slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
 - Equipped items are marked with the same diamond as items in the quick slot, instead of the "E".
 
@@ -66,7 +66,7 @@ With Vanilla Mod Menu installed, the same settings are in the game's Options →
 | `CompactStatus` | `true` | level and EXP in one row, coins in the stats panel, short resistance names, no bottom bar (button hints in the top bar) |
 | `FreeLeftRight` | `true` | Left / Right move between tiles instead of paging the list |
 | `WeaponSlotKeys` | `true` | the weapon slot keys put the weapon under the mouse into that slot or take it out |
-| `FavoriteKey` | `Key.F` | keyboard key that sets or clears the favorite on the selected item (UE4SS key name, also `"F"`); ignored while Mark Favorite Items is enabled |
+| `FavoriteKey` | `"F"` | key that sets or clears the favorite: a keyboard key on the selected item, a mouse button on the tile under the mouse (UE key names as before: `MiddleMouseButton`, `ThumbMouseButton`, `F`, `PageUp`, ...); `""` = only the popup button; ignored while Mark Favorite Items is enabled |
 | `GamepadFavoriteKey` | `"Gamepad_RightThumbstick"` | gamepad button for the same, `""` = none |
 | `SortFavoritesToTop` | `true` | favorites come first in the list |
 | `ApplyPrefix`, `FavoritePrefix` | `true`, `"★"` | the prefix before a favorite's name |

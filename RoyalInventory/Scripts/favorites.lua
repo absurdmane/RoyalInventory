@@ -64,7 +64,32 @@ return function(c, scripts)
         if c.cfg[key] ~= nil then value = c.cfg[key] end
         options[key] = value
     end
-    if type(options.FavoriteKey) == "string" then options.FavoriteKey = Key[options.FavoriteKey] end
+    -- FavoriteKey: Key.F, a UE key name as in Royal Inventory 1.1 ("MiddleMouseButton", "F",
+    -- "PageUp", ...) or a UE4SS one ("XBUTTON_ONE"); "" = only the popup button.
+    local aliases = {
+        ThumbMouseButton = "XBUTTON_ONE", ThumbMouseButton2 = "XBUTTON_TWO",
+        Enter = "RETURN", SpaceBar = "SPACE", Escape = "ESCAPE", BackSpace = "BACKSPACE",
+        CapsLock = "CAPS_LOCK", Delete = "DEL", Insert = "INS",
+        Left = "LEFT_ARROW", Right = "RIGHT_ARROW", Up = "UP_ARROW", Down = "DOWN_ARROW",
+        ["0"] = "ZERO", ["1"] = "ONE", ["2"] = "TWO", ["3"] = "THREE", ["4"] = "FOUR",
+        ["5"] = "FIVE", ["6"] = "SIX", ["7"] = "SEVEN", ["8"] = "EIGHT", ["9"] = "NINE",
+    }
+    if type(options.FavoriteKey) == "string" then
+        local name = options.FavoriteKey
+        local snake = name:gsub("(%l)(%u)", "%1_%2"):upper()
+        local key
+        for _, try in ipairs({name, aliases[name] or name, name:upper(), snake, (snake:gsub("^NUM_PAD_", "NUM_"))}) do
+            key = key or Key[try]
+        end
+        if not key and name ~= "" then print("[RoyalInventory] Unknown key name in FavoriteKey: " .. name .. "\n") end
+        options.FavoriteKey = key
+    end
+    -- Mouse buttons act on the tile under the mouse and get no keyboard hint.
+    local mouse = {}
+    for _, name in ipairs({"LEFT_MOUSE_BUTTON", "RIGHT_MOUSE_BUTTON", "MIDDLE_MOUSE_BUTTON", "XBUTTON_ONE", "XBUTTON_TWO"}) do
+        if Key[name] then mouse[Key[name]] = true end
+    end
+    fav.mouse = options.FavoriteKey ~= nil and mouse[options.FavoriteKey] or false
     -- Vanilla Mod Menu edits: refresh everything except the key bound once at startup.
     function fav.reload(cfg)
         for key, value in pairs(defaults) do
@@ -75,7 +100,7 @@ return function(c, scripts)
         end
     end
     fav.options = options
-    fav.hintKey = options.FavoriteKey
+    fav.hintKey = not fav.mouse and options.FavoriteKey or nil
     function fav.toggle(menu,item)
         if not c.valid(item) then return end
         local id = item:GetFName():ToString()
@@ -113,7 +138,7 @@ return function(c, scripts)
     end
     if options.FavoriteKey then
         RegisterKeyBind(options.FavoriteKey,function()
-            ExecuteInGameThread(function() if fav.onInput then fav.onInput() end end)
+            ExecuteInGameThread(function() if fav.onInput then fav.onInput(fav.mouse) end end)
         end)
     end
     return fav

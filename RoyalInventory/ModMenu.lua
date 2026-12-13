@@ -35,7 +35,8 @@ return {
         {key = "ItemPopup", type = "boolean", default = true},
         {key = "PopupScale", type = "float", min = 0.5, max = 1.5, step = 0.05, default = 0.8},
 
-        {key = "FavoriteKey", type = "choice", values = {"F", "R", "G", "T", "V", "X", "C", "Z"}, default = "F", requiresRestart = true},
+        {key = "FavoriteKey", type = "choice", values = {"F", "R", "G", "T", "V", "X", "C", "Z",
+            "MiddleMouseButton", "ThumbMouseButton", ""}, default = "F", requiresRestart = true},
         {key = "GamepadFavoriteKey", type = "choice", values = {"Gamepad_RightThumbstick", "Gamepad_LeftThumbstick", ""},
             default = "Gamepad_RightThumbstick"},
         {key = "SortFavoritesToTop", type = "boolean", default = true},

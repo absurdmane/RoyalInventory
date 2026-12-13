@@ -333,13 +333,17 @@ return function(c)
                 if inventory.onFavorite then inventory.onFavorite() end
             end
             local lastInput = -1
-            local function input()
+            -- hovered: a mouse button marks the tile under the mouse, other input the selected item.
+            local function input(hovered)
                 if menu.Closed or not menu:IsInViewport() or not c.shown(grid) then return end
                 for _,name in ipairs({"FS_InspectItem","EquipModal","ItemActionModal","FS_Modal"}) do
                     if c.shown(c.find(menu,name)) then return end
                 end
                 for _,view in pairs(displays) do
-                    if c.same(view.entry.Item,menu.SelectedItem) and c.shown(view.entry) then
+                    local target = hovered and view.entry:IsHovered()
+                        or not hovered and c.same(view.entry.Item,menu.SelectedItem)
+                    if target and c.shown(view.entry) and c.valid(view.entry.Item)
+                        and view.entry.Item:GetFName():ToString() ~= "NullItem" then
                         local now = os.clock()
                         if now-lastInput < .2 then return end
                         lastInput = now
