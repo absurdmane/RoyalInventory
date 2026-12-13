@@ -11,6 +11,7 @@
 - Category and rotate keys default to A / D.
 - Size of the "E" when the diamond is off (`EquippedIconScale`).
 - Russian texts for the settings.
+- Chinese (Simplified and Traditional) texts for the settings, the Favorite hint and the popup's favorite button.
 
 ## 1.1.0
 

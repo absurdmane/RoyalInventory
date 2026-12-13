@@ -39,7 +39,7 @@ return function(c,menu,scope)
                 if short then c.edit(labels,entry.Hinttext,"Text",short) end
             end
         end
-        if hint then hint:set(key,ru and "Избранное" or "Favorite") end
+        if hint then hint:set(key,c.say{en="Favorite",ru="Избранное",zh="收藏"}) end
     end
     scope:keep(ui:watch("/Game/UI/Input/MenuButtonHintsWidget.MenuButtonHintsWidget_C:SetHints",function(ref)
         if c.same(ref:get(),bar) then rebuild() end

@@ -191,9 +191,8 @@ return function(c)
             if popups[id].favoriteLabel then
                 popups[id].target(item)
                 local marked = c.favorites.ids[item:GetFName():ToString()]
-                local lang=StaticFindObject("/Script/Engine.Default__KismetInternationalizationLibrary"):GetCurrentLanguage():ToString()
-                local caption=marked and "Remove from favorites" or "Add to favorites"
-                if lang:lower():match("^ru") then caption=marked and "Убрать из избранного" or "В избранное" end
+                local caption=marked and c.say{en="Remove from favorites",ru="Убрать из избранного",zh="取消收藏"}
+                    or c.say{en="Add to favorites",ru="В избранное",zh="加入收藏"}
                 popups[id].favoriteLabel:SetText(FText(caption))
             end
             position(modal, popups[id], equipped, item)

@@ -44,6 +44,12 @@ function c.translate(key, fallback)
     end
     return labels[key]
 end
+-- Strings the game's table lacks, picked by the game's language: c.say{en=..., ru=..., zh=...}.
+function c.say(strings)
+    local intl = StaticFindObject("/Script/Engine.Default__KismetInternationalizationLibrary")
+    local language = intl:GetCurrentLanguage():ToString():lower()
+    return language:match("^ru") and strings.ru or language:match("^zh") and strings.zh or strings.en
+end
 factories()
 -- Keys patched into native input assets or bound at startup still need a restart.
 local startupOnly = {PreviousCategoryKey = true, NextCategoryKey = true, RotateLeftKey = true,
