@@ -11,11 +11,11 @@ A UE4SS Lua mod for **Queen's Domain**. The inventory in the Status & Inventory 
 - A click on an item opens a small popup at the mouse instead of the item's inspect window: the equip slots for weapons, throwables and accessories, Use and Add To Quick Slots for other items, plus Unequip (for equipped items) and Inspect.
 - Inspect opens the inspect window laid out the same way: heading with the level, stat lines, description; the 3D view as tall as the description, with Close under it.
 - Key items, treasures and other items without actions open the inspect window right away.
-- In the inspect window, A / D turn the item (the game's [ / ]; configurable); the hints show the new keys, and the right one says Rotate Right.
+- In the inspect window, Q / E turn the item (the game's [ / ]; configurable); the hints show the new keys, and the right one says Rotate Right.
 - A click no longer scrolls the list when the tile is already in view.
 - A more compact menu: the level with EXP to next and total EXP in one row, the coins under it, resistances named by the status ("Poison" for "Poison Res", in the game's language); no bottom bar, so the list is taller, and the button hints are in the top bar.
 - Left / Right move between tiles instead of paging the list (Page Up / Page Down still page).
-- A / D switch the category (the game's 1 / 2; configurable).
+- Q / E switch the category (the game's 1 / 2; configurable).
 - Category filters: a column of icons left of the list narrows the category to healing, cures, buffs or other items, or to slash, blunt, pierce, magic or energy weapons.
 - Controller support: the gamepad keeps LB / RB for the category, LT / RT switch the filters, and the right stick (R3, configurable) marks a favorite.
 - Favorites: the Favorite button in the item popup, or F on the selected item (configurable; a mouse button such as `MiddleMouseButton` works on the tile under the mouse), marks an item. A favorite has a star on its tile and comes first in the list (in the all-items category, at the top of the whole list). Every save slot has its own favorites, kept in `favorites.txt` in the mod's folder, not in the game's saves.
@@ -59,8 +59,8 @@ With Vanilla Mod Menu installed, the same settings are in the game's Options →
 | `LevelNextToTitle` | `true` | weapon level and its bar to the right of the heading (one line less in the stats) |
 | `ShowLevelLabel` | `false` | keep the "Level:" label there; `false` = only the number and the bar |
 | `StatLines` | `true` | weapon stats as lines between the heading and the description, scrolling with them: power, bonus and damage type, then speed, return or cell cost; `false` = the game's layout in its own box |
-| `PreviousCategoryKey`, `NextCategoryKey` | `"A"`, `"D"` | keyboard keys for switching the category, `""` = the game's 1 / 2 |
-| `RotateLeftKey`, `RotateRightKey` | `"A"`, `"D"` | keyboard keys for turning the item in the inspect window, `""` = the game's [ / ] |
+| `PreviousCategoryKey`, `NextCategoryKey` | `"Q"`, `"E"` | keyboard keys for switching the category, `""` = the game's 1 / 2 |
+| `RotateLeftKey`, `RotateRightKey` | `"Q"`, `"E"` | keyboard keys for turning the item in the inspect window, `""` = the game's [ / ] |
 | `ItemPopup` | `true` | a click on an item opens the popup at the mouse; `false` = the game's inspect window |
 | `PopupScale` | `0.8` | size of the popup relative to the game's dialogs |
 | `CompactStatus` | `true` | level and EXP in one row, coins in the stats panel, short resistance names, no bottom bar (button hints in the top bar) |

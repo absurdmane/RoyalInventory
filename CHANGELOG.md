@@ -7,7 +7,6 @@
 - Category filters: a column of icons left of the list (healing, cures, buffs, other; slash, blunt, pierce, magic, energy).
 - Controller support: LT / RT switch the filters, the right stick (R3) marks a favorite (`GamepadFavoriteKey`).
 - Favorites: F on the selected item by default (`FavoriteKey`; old values such as `MiddleMouseButton` still work on the tile under the mouse), optional prefix and color (`ApplyPrefix`, `FavoritePrefix`, `ApplyColor`, `FavColor`), sound (`PlaySound`), first in the list (`SortFavoritesToTop`). `FavoriteIconScale` is no longer read.
-- Category and rotate keys default to A / D.
 - Size of the "E" when the diamond is off (`EquippedIconScale`).
 - Russian texts for the settings.
 - Chinese (Simplified and Traditional) texts for the settings, the Favorite hint and the popup's favorite button.

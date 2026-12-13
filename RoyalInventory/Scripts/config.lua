@@ -63,15 +63,15 @@ return {
     StatLines = true,
 
     -- Keyboard keys that switch the inventory category, instead of the game's 1 and 2.
-    -- Key names as in UE4SS (A, D, Tab, PageUp, ...). "" = keep the game's key.
+    -- Key names as in UE4SS (Q, E, Tab, PageUp, ...). "" = keep the game's key.
     -- The gamepad keeps its own buttons (LB / RB).
-    PreviousCategoryKey = "A",
-    NextCategoryKey = "D",
+    PreviousCategoryKey = "Q",
+    NextCategoryKey = "E",
 
     -- Keyboard keys that turn the item in the inspect window, instead of the game's [ and ].
     -- "" = keep the game's key.
-    RotateLeftKey = "A",
-    RotateRightKey = "D",
+    RotateLeftKey = "Q",
+    RotateRightKey = "E",
 
     -- true: a click on an item opens a small popup at the mouse (equip slots, or Use and Add To
     -- Quick Slots; Unequip and Inspect) instead of the item's inspect window; Inspect opens it.
