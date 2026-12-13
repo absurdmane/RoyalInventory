@@ -31,13 +31,11 @@ return function(ui, cfg)
         end
         return states[scope]
     end
-    for _, field in ipairs({"Inventory", "HideItemname"}) do
-        ui:property("RoyalInventory." .. field, {
-            read = function(w) return w[field] end,
-            write = function(w, value) w[field] = value end,
-            equal = field == "Inventory" and function(a, b) return a == b or ctx.same(a, b) end or nil,
-        })
-    end
+    ui:property("RoyalInventory.Inventory", {
+        read = function(w) return w.Inventory end,
+        write = function(w, value) w.Inventory = value end,
+        equal = function(a, b) return a == b or ctx.same(a, b) end,
+    })
     function ctx.edit(scope, widget, property, value)
         if not ctx.valid(widget) then return nil end
         local edits = editsFor(scope)

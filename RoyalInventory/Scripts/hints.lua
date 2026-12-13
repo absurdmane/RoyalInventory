@@ -1,11 +1,9 @@
--- Keep keyboard hints in the native header when the game's hint list is rebuilt.
+-- The Favorite key hint in the native header.
 return function(c,menu,scope)
     local ui = c.ui
     local bar = menu.MenuButtonHintsWidget
     local panel = bar.HintContainer
-    local intl = StaticFindObject("/Script/Engine.Default__KismetInternationalizationLibrary")
     local device = FindFirstOf("CommonInputSubsystem")
-    local captions = {PrevTab="Пред. вкладка",NextTab="След. вкладка"}
     local key
     for name,code in pairs(Key) do
         if code==c.favorites.hintKey then key=name; break end
@@ -23,28 +21,13 @@ return function(c,menu,scope)
         panel:RemoveFromParent()
         ui:layout(row:AddChildToHorizontalBox(panel),layout)
     end
-    local labels = ui:scope()
-    scope:defer(function() labels:remove() end)
-    local language
-    local function rebuild()
-        labels:remove()
-        labels=ui:scope()
-        language=intl:GetCurrentLanguage():ToString():lower()
-        local ru=language:match("^ru")
-        if ru then
-            for i=0,panel:GetChildrenCount()-1 do
-                local entry=panel:GetChildAt(i)
-                local binding=entry.InputViewIcon.Binding
-                local short=c.valid(binding) and captions[binding:GetFName():ToString()]
-                if short then c.edit(labels,entry.Hinttext,"Text",short) end
-            end
-        end
-        if hint then hint:set(key,c.say{en="Favorite",ru="Избранное",zh="收藏"}) end
+    if hint then
+        local function caption() hint:set(key,c.say{en="Favorite",ru="Избранное",zh="收藏"}) end
+        scope:keep(ui:watch("/Game/UI/Input/MenuButtonHintsWidget.MenuButtonHintsWidget_C:SetHints",function(ref)
+            if c.same(ref:get(),bar) then caption() end
+        end,true))
+        caption()
     end
-    scope:keep(ui:watch("/Game/UI/Input/MenuButtonHintsWidget.MenuButtonHintsWidget_C:SetHints",function(ref)
-        if c.same(ref:get(),bar) then rebuild() end
-    end,true))
-    rebuild()
     local elapsed=1
     local modals={menu.FS_InspectItem,menu.EquipModal,menu.ItemActionModal,c.find(menu,"FS_Modal")}
     scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick",function(ref,_,delta)
@@ -52,7 +35,6 @@ return function(c,menu,scope)
         elapsed=elapsed+delta:get()
         if elapsed<.12 then return end
         elapsed=0
-        if language~=intl:GetCurrentLanguage():ToString():lower() then rebuild() end
         if not host then return end
         local available=c.valid(menu.SelectedItem) and menu.SelectedItem:GetFName():ToString()~="NullItem"
             and (not c.valid(device) or device:GetCurrentInputType()==0)
