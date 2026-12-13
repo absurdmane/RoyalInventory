@@ -7,12 +7,12 @@ return function(ui, cfg)
     local arrows = {Left = true, Right = true, Gamepad_DPad_Left = true, Gamepad_DPad_Right = true}
     local patched = {}
     local bindings = {
-        {name = "PrevTab", key = cfg.PreviousCategoryKey or "A"},
-        {name = "NextTab", key = cfg.NextCategoryKey or "D"},
+        {name = "PrevTab", key = cfg.PreviousCategoryKey},
+        {name = "NextTab", key = cfg.NextCategoryKey},
         {name = "ListPageUp", navigation = true},
         {name = "ListPageDown", navigation = true},
     }
-    local rotate = {Left = cfg.RotateLeftKey or "A", Right = cfg.RotateRightKey or "D"}
+    local rotate = {Left = cfg.RotateLeftKey, Right = cfg.RotateRightKey}
 
     local function valid(object)
         return object ~= nil and object:IsValid()
@@ -31,7 +31,7 @@ return function(ui, cfg)
         return load(directory .. "Images/" .. name .. "." .. name)
     end
     local function patch(spec, menu, texture)
-        if spec.key == "" or (spec.navigation and cfg.FreeLeftRight == false) then
+        if spec.key == "" or (spec.navigation and not cfg.FreeLeftRight) then
             return true
         end
         local asset = load(directory .. spec.name .. "." .. spec.name)

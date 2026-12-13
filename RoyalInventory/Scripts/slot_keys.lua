@@ -44,7 +44,7 @@ return function(c, current)
     end
 
     local function press(keyName)
-        if cfg.WeaponSlotKeys == false then return end
+        if not cfg.WeaponSlotKeys then return end
         local menu, grid = current()
         if not (valid(menu) and valid(grid)) or menu.Closed or not menu:IsVisible() then return end
         local entry

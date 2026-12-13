@@ -4,17 +4,30 @@ local api = dofile(scripts .. "../../VanillaUILibrary/Scripts/api.lua")
 assert(api.major == 1 and (api.minor > 4 or api.minor == 4 and api.patch >= 7),
     "Royal Inventory requires Vanilla UI Library API 1.4.7 or later")
 local ui = api.client("RoyalInventory")
-local cfg = dofile(scripts .. "config.lua")
+-- Settings: config.lua over the defaults of the menu manifest, so a config.lua kept from an
+-- older version (or a value of the wrong type) falls back to the default. skip: keys to leave.
+local defaults = {FavColor = {R = 0.85, G = 0.69, B = 0.25, A = 1}}
+for _, option in ipairs(dofile(scripts .. "../ModMenu.lua").options) do defaults[option.key] = option.default end
+local function readSettings(into, skip)
+    local ok, fresh = pcall(dofile, scripts .. "config.lua")
+    if not ok or type(fresh) ~= "table" then
+        print("[RoyalInventory] Could not read config.lua: " .. tostring(fresh) .. "\n")
+        fresh = {}
+    end
+    for key, default in pairs(defaults) do
+        if not (skip and skip[key]) then
+            if type(fresh[key]) == type(default) then into[key] = fresh[key] else into[key] = default end
+        end
+    end
+    return into
+end
+local cfg = readSettings({})
 local c = dofile(scripts .. "context.lua")(ui, cfg)
 c.favorites = dofile(scripts .. "favorites.lua")(c,scripts)
-local attachGrid, attachPanels, attachStatus, attachActions
--- These factories cache their settings, so a settings change rebuilds them.
-local function factories()
-    attachGrid = dofile(scripts .. "grid.lua")(c)
-    attachPanels = dofile(scripts .. "panels.lua")(c)
-    attachStatus = dofile(scripts .. "status.lua")(c)
-    attachActions = dofile(scripts .. "actions.lua")(c)
-end
+local attachGrid = dofile(scripts .. "grid.lua")(c)
+local attachPanels = dofile(scripts .. "panels.lua")(c)
+local attachStatus = dofile(scripts .. "status.lua")(c)
+local attachActions = dofile(scripts .. "actions.lua")(c)
 local attachInput = dofile(scripts .. "input.lua")(ui, cfg)
 local attachHints = dofile(scripts .. "hints.lua")
 local attachFilters = dofile(scripts .. "filters.lua")
@@ -50,32 +63,13 @@ function c.say(strings)
     local language = intl:GetCurrentLanguage():ToString():lower()
     return language:match("^ru") and strings.ru or language:match("^zh") and strings.zh or strings.en
 end
-factories()
 -- Keys patched into native input assets or bound at startup still need a restart.
 local startupOnly = {PreviousCategoryKey = true, NextCategoryKey = true, RotateLeftKey = true,
     RotateRightKey = true, FreeLeftRight = true, FavoriteKey = true}
 local pending = false
 local function applySettings()
     pending = false
-    local ok, fresh = pcall(dofile, scripts .. "config.lua")
-    if not ok or type(fresh) ~= "table" then
-        print("[RoyalInventory] Could not reload config.lua: " .. tostring(fresh) .. "\n")
-        return
-    end
-    local backup = {}
-    for key, value in pairs(cfg) do backup[key] = value end
-    for key, value in pairs(fresh) do
-        if not startupOnly[key] and (cfg[key] == nil or type(cfg[key]) == type(value)) then cfg[key] = value end
-    end
-    local built, why = pcall(factories)
-    if not built then
-        for key in pairs(cfg) do cfg[key] = nil end
-        for key, value in pairs(backup) do cfg[key] = value end
-        factories()
-        print("[RoyalInventory] Kept previous settings: " .. tostring(why) .. "\n")
-        return
-    end
-    c.favorites.reload(cfg)
+    readSettings(cfg, startupOnly)
     if cfg.Debug then print("[RoyalInventory] settings reloaded\n") end
 end
 local function release(id)

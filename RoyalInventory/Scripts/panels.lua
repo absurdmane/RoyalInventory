@@ -3,9 +3,7 @@
 return function(ctx)
     local ui, cfg = ctx.ui, ctx.cfg
     local find, valid, shown = ctx.find, ctx.valid, ctx.shown
-    local nextToTitle = cfg.LevelNextToTitle ~= false
-    local statLines = cfg.StatLines ~= false
-    local spacing = cfg.TitleSpacing or 6
+    local nextToTitle, statLines, spacing
     local secondary = {
         {"PowermeterStat", "CommonTextBlock_1", "PowerSpeedText", "LevelSpeed"},
         {"DaggerSpeed", "CommonTextBlock_6", "DaggerSpeedText"},
@@ -45,6 +43,7 @@ return function(ctx)
     end
 
     return function(menu, scope)
+        nextToTitle, statLines, spacing = cfg.LevelNextToTitle, cfg.StatLines, cfg.TitleSpacing
         local inspect = find(menu, "FS_InspectItem")
         local panels = {}
         local function edit(widget, property, value)
@@ -61,7 +60,7 @@ return function(ctx)
             local level = valid(source) and find(source, "WeaponLevelStats") or nil
             local nativeTitle = inspecting and find(owner, "Title") or nil
             local sample = nativeTitle or find(find(menu, "CoinDisplay"), "Itemname")
-            local factor = inspecting and 1 or (cfg.StatsScale or .8)
+            local factor = inspecting and 1 or cfg.StatsScale
             local stats = {source=source, level=level, rows={}}
             for _, name in ipairs({"Power", "LevelPower", "DamageType"}) do
                 stats[name] = valid(source) and find(source, name) or nil
@@ -105,7 +104,7 @@ return function(ctx)
                     children[#children+1] = levelNode
                 end
             end
-            children[#children+1] = scaleNode("description", inspecting and 1 or (cfg.DescriptionScale or .72))
+            children[#children+1] = scaleNode("description", inspecting and 1 or cfg.DescriptionScale)
             local tree, refs = ui:build(owner, {class="VerticalBox", children=children})
             scope:keep(assert(ui:wrap(desc, tree, {into=refs.description, layout={hAlign=0,vAlign=0}})))
             refs.title:SetAutoWrapText(true)
@@ -119,7 +118,7 @@ return function(ctx)
                 local spacer = find(refs.level, "RightAlign")
                 if valid(spacer) then spacer:SetVisibility(1) end
                 local label = find(refs.level, "LevelLabel")
-                if nextToTitle and cfg.ShowLevelLabel ~= true and valid(label) then
+                if nextToTitle and not cfg.ShowLevelLabel and valid(label) then
                     label:GetParent():SetVisibility(1)
                 end
             end
@@ -171,9 +170,8 @@ return function(ctx)
                 if not valid(owner) or not valid(desc) then return end
                 local hasTitle = name ~= "" and (inspecting or text(body) ~= "")
                 set("title", name)
-                local opts = ctx.favorites.options
-                local want = (marked==true and opts.ApplyColor)
-                    and {SpecifiedColor=opts.FavColor,ColorUseRule=0} or titleColor
+                local want = (marked==true and cfg.ApplyColor)
+                    and {SpecifiedColor=cfg.FavColor,ColorUseRule=0} or titleColor
                 local cur, w = refs.title.ColorAndOpacity, want.SpecifiedColor
                 local cc = cur.SpecifiedColor
                 local function near(a, b) return math.abs((a or 0) - (b or 0)) <= 0.001 end
@@ -230,8 +228,8 @@ return function(ctx)
             return {update=update, desc=desc, title=nativeTitle}
         end
 
-        dimension(find(menu, "SizeBox_6"), "Height", 263.192 * (cfg.DescriptionPanelHeight or 1.25))
-        if cfg.ShowTitle ~= false then panels.main = makePanel(menu, false) end
+        dimension(find(menu, "SizeBox_6"), "Height", 263.192 * cfg.DescriptionPanelHeight)
+        if cfg.ShowTitle then panels.main = makePanel(menu, false) end
 
         local function update()
             if panels.main then
@@ -244,10 +242,10 @@ return function(ctx)
                 local name = valid(item) and item.Name:ToString() or ""
                 local fav = ctx.favorites
                 local marked = valid(item) and fav.ids[item:GetFName():ToString()]
-                if marked and fav.options.ApplyPrefix then name=fav.options.FavoritePrefix.." "..name end
+                if marked and cfg.ApplyPrefix then name=cfg.FavoritePrefix.." "..name end
                 panels.main.update(name,marked)
             end
-            if valid(inspect) and shown(inspect) and cfg.ShowTitle ~= false then
+            if valid(inspect) and shown(inspect) and cfg.ShowTitle then
                 panels.inspect = panels.inspect or makePanel(inspect, true)
                 if panels.inspect then panels.inspect.update(text(panels.inspect.title)) end
             end
@@ -256,7 +254,7 @@ return function(ctx)
         local detailRefs
         local function details()
             if not valid(inspect) then return end
-            if cfg.ItemPopup ~= false then
+            if cfg.ItemPopup then
                 if not detailRefs then
                     detailRefs = {}
                     for _, name in ipairs({"DescriptionWindow", "VerticalBox_3", "SizeBox_2", "FS_3DWidget", "OptionsWindow", "SizeBox_1", "CancelButton", "ItemTypeSwitcher"}) do

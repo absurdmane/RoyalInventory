@@ -13,7 +13,7 @@ return function(c, menu, scope, inventory, classify, texture)
         -- layout, so the item area gains width and the mouse target follows the icon.
         {id="rail",class="ScaleBox",slot={vAlign=1,padding={Left=-40.5,Top=56,Right=0,Bottom=0}},setup=function(w)
             w:SetStretch(7)
-            w:SetUserSpecifiedScale(c.cfg.CategoryIconScale or .7)
+            w:SetUserSpecifiedScale(c.cfg.CategoryIconScale)
         end,children={{id="buttons",class="VerticalBox"}}},
     }})
     -- The native stone surface sits outside UIArea. Keep the category material

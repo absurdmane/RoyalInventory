@@ -10,7 +10,7 @@ return function(c)
         return visibility ~= 1 and visibility ~= 2
     end
     return function(menu, scope, panels, inventory)
-        if cfg.ItemPopup == false then return {pin = function() end} end
+        if not cfg.ItemPopup then return {pin = function() end} end
         local inspect = find(menu, "FS_InspectItem")
         local switcher = find(inspect, "ItemTypeSwitcher")
         local equip, consume = find(menu, "EquipModal"), find(menu, "ItemActionModal")
@@ -77,7 +77,7 @@ return function(c)
             c.edit(scope, modal.Slot, "Alignment", {X = 0, Y = 0})
             c.edit(scope, modal.Slot, "Offsets", {Left = 0, Top = 0, Right = 0, Bottom = 0})
             local window = find(modal, "Window")
-            local scale = cfg.PopupScale or .8
+            local scale = cfg.PopupScale
             c.edit(scope, window, "Pivot", {X = 0, Y = 0})
             c.edit(scope, window, "Transform", {Translation = {X = 0, Y = 0}, Scale = {X = scale, Y = scale},
                 Shear = {X = 0, Y = 0}, Angle = 0})
@@ -115,7 +115,7 @@ return function(c)
                 return (point.X - (viewport.X / dpi - 1920 * factor) / 2) / factor,
                     (point.Y - (viewport.Y / dpi - 1080 * factor) / 2) / factor
             end
-            local scale = cfg.PopupScale or .8
+            local scale = cfg.PopupScale
             modal:ForceLayoutPrepass()
             local height = popup.window:GetDesiredSize().Y * scale
             if height <= 0 then height = (equipped and 450 or 380) * scale end

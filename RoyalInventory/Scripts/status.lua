@@ -8,7 +8,7 @@ return function(c)
         MagicPoisonResistanceLabel = "status_magicpoison",
     }
     return function(menu, scope)
-        local scale = cfg.CategoryIconScale or .7
+        local scale = cfg.CategoryIconScale
         local categories = find(menu, "CategoryList")
         if scale ~= 1 and c.valid(categories) then
             c.dimension(scope, categories.WidgetTree.RootWidget, "Height", 81.5 * scale)
@@ -23,7 +23,7 @@ return function(c)
                 c.edit(scope, entry.Slot, "Padding", {Left = -inset, Top = 0, Right = -inset, Bottom = 0})
             end
         end
-        local compact = cfg.CompactStatus ~= false
+        local compact = cfg.CompactStatus
         local extra = compact and (1080 - 40 - 979.3) or 0
         c.dimension(scope, find(menu, "SizeBox_5"), "Height", 460 + extra + 81.5 * (1 - scale))
         if not compact then return end

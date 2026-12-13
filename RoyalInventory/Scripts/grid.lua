@@ -1,11 +1,7 @@
 -- Reuse VUL-built tile visuals; the game still owns entries, items and focus.
 return function(c)
     local ui, cfg = c.ui, c.cfg
-    local columns = math.max(1, math.floor(cfg.Columns or 8))
-    local gap = math.max(0, cfg.Gap or 4) / 2
-    local padding = math.max(0, cfg.CountPadding or 2)
-    local iconPadding = math.max(0, cfg.IconPadding or 6)
-    local corner = padding + (cfg.BadgeShift or 5)
+    local columns, gap, padding, iconPadding, corner
     local fill = {Minimum = {X = 0, Y = 0}, Maximum = {X = 1, Y = 1}}
     local function tile(menu, display)
         local function label(sample)
@@ -21,17 +17,17 @@ return function(c)
                     anchors = {Minimum = {X = 1, Y = 1}, Maximum = {X = 1, Y = 1}},
                     alignment = {X = 1, Y = 1}, autoSize = true,
                     position = {X = -padding - display.Count.Slot.Padding.Right,
-                        Y = -(cfg.CountBottomPadding or -10) - display.Count.Slot.Padding.Bottom}}},
+                        Y = -cfg.CountBottomPadding - display.Count.Slot.Padding.Bottom}}},
                 {id = "equipped", create = label(display.EquippedIcon),
                     setup = function(w)
                         w:SetRenderTransformPivot({X = 0, Y = 0})
-                        w:SetRenderScale({X = cfg.EquippedIconScale or .67, Y = cfg.EquippedIconScale or .67})
+                        w:SetRenderScale({X = cfg.EquippedIconScale, Y = cfg.EquippedIconScale})
                     end,
                     slot = {autoSize = true, position = {X = corner, Y = corner}}},
                 {id = "quick", class = "Image", style = display.QuickSelectIcon,
                     setup = function(w)
                         w:SetRenderTransformPivot({X = 0, Y = 0})
-                        w:SetRenderScale({X = cfg.QuickSlotIconScale or 2, Y = cfg.QuickSlotIconScale or 2})
+                        w:SetRenderScale({X = cfg.QuickSlotIconScale, Y = cfg.QuickSlotIconScale})
                     end,
                     slot = {autoSize = true, position = {X = corner, Y = corner}}},
                 -- EquippedDiamond (Royal Inventory 1.1.0): an equipped item gets the quick slot
@@ -40,7 +36,7 @@ return function(c)
                 {id = "equippedDiamond", class = "Image", style = display.QuickSelectIcon,
                     setup = function(w)
                         w:SetRenderTransformPivot({X = 0, Y = 0})
-                        w:SetRenderScale({X = cfg.QuickSlotIconScale or 2, Y = cfg.QuickSlotIconScale or 2})
+                        w:SetRenderScale({X = cfg.QuickSlotIconScale, Y = cfg.QuickSlotIconScale})
                         w:SetVisibility(1)
                     end,
                     slot = {autoSize = true, position = {X = corner, Y = corner}}},
@@ -49,6 +45,11 @@ return function(c)
         return {widget = root, refs = refs}
     end
     return function(menu, scope)
+        columns = math.max(1, math.floor(cfg.Columns))
+        gap = math.max(0, cfg.Gap) / 2
+        padding = math.max(0, cfg.CountPadding)
+        iconPadding = math.max(0, cfg.IconPadding)
+        corner = padding + cfg.BadgeShift
         local original = menu.Inventory
         local scroll = original:GetParent()
         local scaler, refs = ui:build(menu, {
@@ -70,7 +71,7 @@ return function(c)
         local fav = c.favorites
         local function mark(view)
             local marked = fav.ids[view.entry.Item:GetFName():ToString()]
-            local prefix = fav.options.ApplyPrefix and fav.options.FavoritePrefix or ""
+            local prefix = cfg.ApplyPrefix and cfg.FavoritePrefix or ""
             if marked and prefix ~= "" and not view.star then
                 view.star = ui:label(menu, view.display.EquippedIcon, prefix)
                 local base = view.star.ColorAndOpacity.SpecifiedColor
@@ -88,7 +89,7 @@ return function(c)
             if view.star then
                 if marked and c.text(view.star) ~= prefix then view.star:SetText(FText(prefix)) end
                 view.starHost:SetVisibility(marked and prefix ~= "" and 3 or 1)
-                local tint, b = fav.options.ApplyColor and fav.options.FavColor or nil, view.starBase
+                local tint, b = cfg.ApplyColor and cfg.FavColor or nil, view.starBase
                 local function ch(v, s) return (s and s > 0.01) and v / s or v end
                 if tint then
                     view.starHost:SetContentColorAndOpacity({R=ch(tint.R,b.R),G=ch(tint.G,b.G),B=ch(tint.B,b.B),A=tint.A or 1})
@@ -118,7 +119,7 @@ return function(c)
             r.count:SetVisibility(d.Count:GetVisibility())
             r.equipped:SetText(d.EquippedIcon:GetText())
             local equipped = d.EquippedIcon:GetVisibility()
-            if cfg.EquippedDiamond == false then
+            if not cfg.EquippedDiamond then
                 r.equipped:SetVisibility(equipped)
                 r.equippedDiamond:SetVisibility(1)
             else
@@ -157,7 +158,7 @@ return function(c)
         end
         local sortedBefore = false
         function inventory.filter(predicate, moveFocus)
-            local sort = fav.options.SortFavoritesToTop and next(fav.ids) ~= nil
+            local sort = cfg.SortFavoritesToTop and next(fav.ids) ~= nil
             if not filter and not predicate and not sort and not sortedBefore then return end
             sortedBefore = sort
             filter = predicate
@@ -279,7 +280,7 @@ return function(c)
         end
         fav.onInput=input
         scope:defer(function() if fav.onInput==input then fav.onInput=nil end end)
-        local pad=fav.options.GamepadFavoriteKey
+        local pad=cfg.GamepadFavoriteKey
         if pad and pad~="" then
             local inputDevice=StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
             local key={KeyName=FName(pad)}
