@@ -66,7 +66,7 @@ With Vanilla Mod Menu installed, the same settings are in the game's Options →
 | `CompactStatus` | `true` | level and EXP in one row, coins in the stats panel, short resistance names, no bottom bar (button hints in the top bar) |
 | `FreeLeftRight` | `true` | Left / Right move between tiles instead of paging the list |
 | `WeaponSlotKeys` | `true` | the weapon slot keys put the weapon under the mouse into that slot or take it out |
-| `FavoriteKey` | `"F"` | key that sets or clears the favorite: a keyboard key on the selected item, a mouse button on the tile under the mouse (UE key names as before: `MiddleMouseButton`, `ThumbMouseButton`, `F`, `PageUp`, ...); `""` = only the popup button; ignored while Mark Favorite Items is enabled |
+| `FavoriteKey` | `"F"` | key that sets or clears the favorite: a keyboard key on the selected item, a mouse button on the tile under the mouse (UE key names as before: `MiddleMouseButton`, `ThumbMouseButton`, `F`, `PageUp`, ...); `""` = only the popup button |
 | `GamepadFavoriteKey` | `"Gamepad_RightThumbstick"` | gamepad button for the same, `""` = none |
 | `SortFavoritesToTop` | `true` | favorites come first in the list |
 | `ApplyPrefix`, `FavoritePrefix` | `true`, `"★"` | the prefix before a favorite's name |

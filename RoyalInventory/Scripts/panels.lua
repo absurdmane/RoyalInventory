@@ -171,17 +171,15 @@ return function(ctx)
                 if not valid(owner) or not valid(desc) then return end
                 local hasTitle = name ~= "" and (inspecting or text(body) ~= "")
                 set("title", name)
-                if not ctx.favorites.external then
-                    local opts = ctx.favorites.options
-                    local want = (marked==true and opts.ApplyColor)
-                        and {SpecifiedColor=opts.FavColor,ColorUseRule=0} or titleColor
-                    local cur, w = refs.title.ColorAndOpacity, want.SpecifiedColor
-                    local cc = cur.SpecifiedColor
-                    local function near(a, b) return math.abs((a or 0) - (b or 0)) <= 0.001 end
-                    if cur.ColorUseRule ~= want.ColorUseRule or not (near(cc.R,w.R) and near(cc.G,w.G)
-                            and near(cc.B,w.B) and near(cc.A,w.A or 1)) then
-                        refs.title:SetColorAndOpacity(want)
-                    end
+                local opts = ctx.favorites.options
+                local want = (marked==true and opts.ApplyColor)
+                    and {SpecifiedColor=opts.FavColor,ColorUseRule=0} or titleColor
+                local cur, w = refs.title.ColorAndOpacity, want.SpecifiedColor
+                local cc = cur.SpecifiedColor
+                local function near(a, b) return math.abs((a or 0) - (b or 0)) <= 0.001 end
+                if cur.ColorUseRule ~= want.ColorUseRule or not (near(cc.R,w.R) and near(cc.G,w.G)
+                        and near(cc.B,w.B) and near(cc.A,w.A or 1)) then
+                    refs.title:SetColorAndOpacity(want)
                 end
                 show(refs.heading, hasTitle)
                 local hasStats = hasTitle and valid(source) and shown(source)
@@ -245,7 +243,7 @@ return function(ctx)
                 end
                 local name = valid(item) and item.Name:ToString() or ""
                 local fav = ctx.favorites
-                local marked = not fav.external and valid(item) and fav.ids[item:GetFName():ToString()]
+                local marked = valid(item) and fav.ids[item:GetFName():ToString()]
                 if marked and fav.options.ApplyPrefix then name=fav.options.FavoritePrefix.." "..name end
                 panels.main.update(name,marked)
             end

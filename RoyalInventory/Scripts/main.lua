@@ -75,7 +75,7 @@ local function applySettings()
         print("[RoyalInventory] Kept previous settings: " .. tostring(why) .. "\n")
         return
     end
-    if c.favorites.reload then c.favorites.reload(cfg) end
+    c.favorites.reload(cfg)
     if cfg.Debug then print("[RoyalInventory] settings reloaded\n") end
 end
 local function release(id)

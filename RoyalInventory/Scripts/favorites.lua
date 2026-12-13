@@ -1,30 +1,11 @@
--- One input owner per inventory. Import the standalone mod's list on first use.
+-- Favorites: the list, its file and the key that toggles one.
 return function(c, scripts)
-    local external = scripts .. "../../MarkFavoriteItems/"
     local function exists(path)
         local f = io.open(path, "r")
         if f then f:close(); return true end
         return false
     end
-    local function externalEnabled()
-        if not exists(external .. "Scripts/main.lua") then return false end
-        if exists(external .. "enabled.txt") then return true end
-        local f = io.open(scripts .. "../../mods.txt","r")
-        if not f then return false end
-        local enabled = false
-        for line in f:lines() do
-            local setting = line:lower():match("^%s*markfavoriteitems%s*:%s*([01])")
-            if setting then enabled = setting == "1" end
-        end
-        f:close()
-        return enabled
-    end
-    local fav = {external=externalEnabled(), ids={}}
-    if fav.external then
-        local ok, config = pcall(dofile, external.."Scripts/config.lua")
-        if ok and type(config)=="table" then fav.hintKey=config.FavoriteKey end
-        return fav
-    end
+    local fav = {ids={}}
     -- favorites.txt in this folder is Royal Inventory 1.1's list ("<save slot> <item>" per line).
     -- Its own list is kept apart, so the older file is only read, never written.
     local path = scripts .. "../favorites_vul.txt"
@@ -37,20 +18,12 @@ return function(c, scripts)
         end
         file:close()
     else
-        -- First run: the favorites of every save slot of 1.1, else Mark Favorite Items' list.
+        -- First run: the favorites of every save slot of 1.1.
         file = io.open(scripts .. "../favorites.txt", "r")
         if file then
             for line in file:lines() do
                 local id = line:match("^%s*%-?%d+%s+(%S+)%s*$")
                 if id then fav.ids[id]=true end
-            end
-            file:close()
-        end
-        file = not next(fav.ids) and io.open(external.."favorites.txt","r")
-        if file then
-            for line in file:lines() do
-                local id = line:match("^%s*(.-)%s*$")
-                if id ~= "" and id:sub(1,1) ~= "#" then fav.ids[id]=true end
             end
             file:close()
         end

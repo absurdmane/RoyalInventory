@@ -94,7 +94,7 @@ return {
     -- slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
     WeaponSlotKeys = true,
 
-    -- Favorites (built in; ignored while the standalone Mark Favorite Items mod is enabled).
+    -- Favorites.
     -- Key that sets or clears the favorite: a keyboard key works on the selected item, a mouse
     -- button (MiddleMouseButton, ThumbMouseButton) on the tile under the mouse. UE key names
     -- (F, PageUp, MiddleMouseButton, ...) or UE4SS ones (PAGE_UP, XBUTTON_ONE, ...);

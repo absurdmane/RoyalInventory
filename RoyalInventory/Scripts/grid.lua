@@ -69,9 +69,8 @@ return function(c)
         local grid, views, displays = refs.grid, {}, {}
         local inventory = {grid=grid}
         local filter, scheduled, alive = nil, false, true
-        local hidden, trackedNames, trackedIcons = {}, {}, {}
+        local hidden = {}
         local fav = c.favorites
-        local favorite = fav.external
         local badgeCanvases = {}
         local function alignShortcut(label)
             local host = label:GetParent()
@@ -85,18 +84,9 @@ return function(c)
                 c.edit(view.scope,label,"Pivot",{X=1,Y=0})
             end
         end
-        local function mark(view, name)
-            local marked, prefix
-            if favorite then
-                local base = view.entry.Item.Name:ToString()
-                name = name or c.text(view.display.Itemname)
-                prefix = base ~= "" and #name > #base and name:sub(-#base) == base
-                    and name:sub(1,#name-#base):match("^%s*(.-)%s*$") or ""
-                marked = prefix ~= ""
-            else
-                marked = next(fav.ids) and fav.ids[view.entry.Item:GetFName():ToString()]
-                prefix = fav.options.ApplyPrefix and fav.options.FavoritePrefix or ""
-            end
+        local function mark(view)
+            local marked = fav.ids[view.entry.Item:GetFName():ToString()]
+            local prefix = fav.options.ApplyPrefix and fav.options.FavoritePrefix or ""
             if marked and prefix ~= "" and not view.star then
                 view.star = ui:label(menu, view.display.EquippedIcon, prefix)
                 local base = view.star.ColorAndOpacity.SpecifiedColor
@@ -114,14 +104,12 @@ return function(c)
             if view.star then
                 if marked and c.text(view.star) ~= prefix then view.star:SetText(FText(prefix)) end
                 view.starHost:SetVisibility(marked and prefix ~= "" and 3 or 1)
-                if not favorite then
-                    local tint, b = fav.options.ApplyColor and fav.options.FavColor or nil, view.starBase
-                    local function ch(v, s) return (s and s > 0.01) and v / s or v end
-                    if tint then
-                        view.starHost:SetContentColorAndOpacity({R=ch(tint.R,b.R),G=ch(tint.G,b.G),B=ch(tint.B,b.B),A=tint.A or 1})
-                    else
-                        view.starHost:SetContentColorAndOpacity({R=1,G=1,B=1,A=1})
-                    end
+                local tint, b = fav.options.ApplyColor and fav.options.FavColor or nil, view.starBase
+                local function ch(v, s) return (s and s > 0.01) and v / s or v end
+                if tint then
+                    view.starHost:SetContentColorAndOpacity({R=ch(tint.R,b.R),G=ch(tint.G,b.G),B=ch(tint.B,b.B),A=tint.A or 1})
+                else
+                    view.starHost:SetContentColorAndOpacity({R=1,G=1,B=1,A=1})
                 end
             end
         end
@@ -191,17 +179,12 @@ return function(c)
                     end
                 end
             end
-            if favorite then
-                trackedNames[display.Itemname:GetAddress()] = view
-                trackedIcons[display.Icon:GetAddress()] = view.refs.icon
-                trackedIcons[display.QuickSelectIcon:GetAddress()] = view.refs.quick
-            end
             mark(view)
             update(view, true)
         end
         local sortedBefore = false
         function inventory.filter(predicate, moveFocus)
-            local sort = not favorite and fav.options.SortFavoritesToTop and next(fav.ids) ~= nil
+            local sort = fav.options.SortFavoritesToTop and next(fav.ids) ~= nil
             if not filter and not predicate and not sort and not sortedBefore then return end
             sortedBefore = sort
             filter = predicate
@@ -248,11 +231,6 @@ return function(c)
                         v.badgeCanvasId = nil
                     end
                     displays[v.display:GetAddress()] = nil
-                    if favorite and c.valid(v.display) then
-                        trackedNames[v.display.Itemname:GetAddress()] = nil
-                        trackedIcons[v.display.Icon:GetAddress()] = nil
-                        trackedIcons[v.display.QuickSelectIcon:GetAddress()] = nil
-                    end
                     local id = v.entry:GetAddress()
                     if hidden[id] and c.valid(v.entry) then v.entry:SetVisibility(hidden[id]) end
                     hidden[id]=nil
@@ -288,20 +266,6 @@ return function(c)
                 if c.valid(label) then alignShortcut(label) end
             end,true))
         end
-        if favorite then
-            scope:keep(ui:watch("/Script/UMG.TextBlock:SetText", function(ref, value)
-                local label=ref:get()
-                local view=trackedNames[label:GetAddress()]
-                if view then mark(view,value:get():ToString()) end
-            end,true))
-        end
-        if favorite then
-            scope:keep(ui:watch("/Script/UMG.Image:SetColorAndOpacity", function(ref, value)
-                local image = ref:get()
-                local copy = trackedIcons[image:GetAddress()]
-                if copy then copy:SetColorAndOpacity(value:get()) end
-            end,true))
-        end
         for _, event in ipairs({"Refresh", "RefreshQS", "UpdateItemCount", "UpdateEquippedBadge"}) do
             scope:keep(ui:watch("/Game/UI/Menus/StatusMenu/ItemDisplay.ItemDisplay_C:" .. event, function(ref)
                 local view = displays[ref:get():GetAddress()]
@@ -324,48 +288,46 @@ return function(c)
                 for _, row in ipairs(current) do original:AddChild(row) end
             end
         end)
-        if not favorite then
-            function inventory.toggleFavorite(item)
-                local ok, why = fav.toggle(menu,item)
-                if not ok then print("[RoyalInventory] Could not save favorites: "..tostring(why).."\n"); return end
-                for _,view in pairs(displays) do if c.same(view.entry.Item,item) then mark(view) end end
-                inventory.filter(filter,false)
-                if inventory.onFavorite then inventory.onFavorite() end
+        function inventory.toggleFavorite(item)
+            local ok, why = fav.toggle(menu,item)
+            if not ok then print("[RoyalInventory] Could not save favorites: "..tostring(why).."\n"); return end
+            for _,view in pairs(displays) do if c.same(view.entry.Item,item) then mark(view) end end
+            inventory.filter(filter,false)
+            if inventory.onFavorite then inventory.onFavorite() end
+        end
+        local lastInput = -1
+        -- hovered: a mouse button marks the tile under the mouse, other input the selected item.
+        local function input(hovered)
+            if menu.Closed or not menu:IsInViewport() or not c.shown(grid) then return end
+            for _,name in ipairs({"FS_InspectItem","EquipModal","ItemActionModal","FS_Modal"}) do
+                if c.shown(c.find(menu,name)) then return end
             end
-            local lastInput = -1
-            -- hovered: a mouse button marks the tile under the mouse, other input the selected item.
-            local function input(hovered)
-                if menu.Closed or not menu:IsInViewport() or not c.shown(grid) then return end
-                for _,name in ipairs({"FS_InspectItem","EquipModal","ItemActionModal","FS_Modal"}) do
-                    if c.shown(c.find(menu,name)) then return end
-                end
-                for _,view in pairs(displays) do
-                    local target = hovered and view.entry:IsHovered()
-                        or not hovered and c.same(view.entry.Item,menu.SelectedItem)
-                    if target and c.shown(view.entry) and c.valid(view.entry.Item)
-                        and view.entry.Item:GetFName():ToString() ~= "NullItem" then
-                        local now = os.clock()
-                        if now-lastInput < .2 then return end
-                        lastInput = now
-                        inventory.toggleFavorite(view.entry.Item)
-                        return
-                    end
+            for _,view in pairs(displays) do
+                local target = hovered and view.entry:IsHovered()
+                    or not hovered and c.same(view.entry.Item,menu.SelectedItem)
+                if target and c.shown(view.entry) and c.valid(view.entry.Item)
+                    and view.entry.Item:GetFName():ToString() ~= "NullItem" then
+                    local now = os.clock()
+                    if now-lastInput < .2 then return end
+                    lastInput = now
+                    inventory.toggleFavorite(view.entry.Item)
+                    return
                 end
             end
-            fav.onInput=input
-            scope:defer(function() if fav.onInput==input then fav.onInput=nil end end)
-            local pad=fav.options.GamepadFavoriteKey
-            if pad and pad~="" then
-                local inputDevice=StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
-                local key={KeyName=FName(pad)}
-                local held=inputDevice:IsKeyDown(menu,key)
-                scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick",function(ref)
-                    if not c.same(ref:get(),menu) then return end
-                    local down=inputDevice:IsKeyDown(menu,key)
-                    if down and not held then input() end
-                    held=down
-                end,true))
-            end
+        end
+        fav.onInput=input
+        scope:defer(function() if fav.onInput==input then fav.onInput=nil end end)
+        local pad=fav.options.GamepadFavoriteKey
+        if pad and pad~="" then
+            local inputDevice=StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
+            local key={KeyName=FName(pad)}
+            local held=inputDevice:IsKeyDown(menu,key)
+            scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick",function(ref)
+                if not c.same(ref:get(),menu) then return end
+                local down=inputDevice:IsKeyDown(menu,key)
+                if down and not held then input() end
+                held=down
+            end,true))
         end
         function inventory.populate()
             for _,row in ipairs(rows) do grid:AddChild(row) end

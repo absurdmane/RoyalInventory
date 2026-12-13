@@ -44,7 +44,7 @@ return function(c)
                     children = {{id = "inspect", create = function() return command(c.translate("buttonhint_inspect", "Inspect")) end}}},
             }})
             local favoriteLabel, favoriteTarget
-            if inventory.toggleFavorite then
+            do
                 local box = ui:native(menu,"SizeBox")
                 box:SetHeightOverride(50)
                 local button = command("")
