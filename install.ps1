@@ -58,6 +58,11 @@ if ($keepCfg) { $saved = Get-Content $cfg -Raw -Encoding UTF8 }
 New-Item -ItemType Directory -Force (Join-Path $dst "Scripts") | Out-Null
 Copy-Item (Join-Path $src "enabled.txt") $dst -Force
 Copy-Item (Join-Path $src "Scripts\*") (Join-Path $dst "Scripts") -Force
+Copy-Item (Join-Path $src "ModMenu.lua") $dst -Force
+foreach ($dir in "Art", "lang") {
+    New-Item -ItemType Directory -Force (Join-Path $dst $dir) | Out-Null
+    Copy-Item (Join-Path $src "$dir\*") (Join-Path $dst $dir) -Force
+}
 if ($keepCfg) {
     [System.IO.File]::WriteAllText($cfg, $saved, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Kept your existing config.lua (use -ResetConfig to overwrite it)."

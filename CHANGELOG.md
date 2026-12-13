@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (Vanilla UI Library)
+
+- Rebuilt on Vanilla UI Library (API 1.4.7 or later), which is now required.
+- Settings in game with Vanilla Mod Menu (optional): Options → Mods → Royal Inventory.
+- Category filters: a column of icons left of the list (healing, cures, buffs, other; slash, blunt, pierce, magic, energy).
+- Controller support: LT / RT switch the filters, the right stick (R3) marks a favorite (`GamepadFavoriteKey`).
+- Favorites are shared by all save slots and kept in favorites_vul.txt; 1.1's favorites.txt is read once and left as it is.
+- Favorites: F on the selected item (`FavoriteKey`), optional prefix and color (`ApplyPrefix`, `FavoritePrefix`, `ApplyColor`, `FavColor`), sound (`PlaySound`), first in the list (`SortFavoritesToTop`). `Favorites` and `FavoriteIconScale` are no longer read.
+- Category and rotate keys default to A / D.
+- Size of the "E" when the diamond is off (`EquippedIconScale`).
+- Russian texts for the settings.
+
 ## 1.1.0
 
 - Favorites: the Favorite button in the item popup, or the middle mouse button on a tile (configurable), marks an item. A favorite has a star on its tile and comes first in the list. Every save slot has its own favorites, kept in favorites.txt in the mod's folder, not in the game's saves.
