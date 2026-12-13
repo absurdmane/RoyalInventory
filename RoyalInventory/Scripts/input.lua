@@ -1,5 +1,6 @@
 -- Native menu bindings and hint artwork. Attach once to a live GameMenu scope.
-return function(ui, cfg)
+return function(c)
+    local ui, cfg, valid = c.ui, c.cfg, c.valid
     local directory = "/Game/UI/Input/"
     local bindingField = "Binding_2_E96A749243CDE8DBEFB5CF9DC380725E"
     local captionField = "Text_5_21DC940D4C0B3CF51928B8BEB5F7F9D8"
@@ -14,9 +15,6 @@ return function(ui, cfg)
     }
     local rotate = {Left = cfg.RotateLeftKey, Right = cfg.RotateRightKey}
 
-    local function valid(object)
-        return object ~= nil and object:IsValid()
-    end
     local function load(path)
         local asset = StaticFindObject(path)
         if not valid(asset) then

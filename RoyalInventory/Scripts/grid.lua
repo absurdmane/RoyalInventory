@@ -7,6 +7,10 @@ return function(c)
         local function label(sample)
             return function() return ui:label(menu, sample, "") end
         end
+        local function diamond(w)
+            w:SetRenderTransformPivot({X = 0, Y = 0})
+            w:SetRenderScale({X = cfg.QuickSlotIconScale, Y = cfg.QuickSlotIconScale})
+        end
         local root, refs = ui:build(menu, {
             class = "CanvasPanel", setup = function(w) w:SetVisibility(3) end,
             children = {
@@ -24,21 +28,13 @@ return function(c)
                         w:SetRenderScale({X = cfg.EquippedIconScale, Y = cfg.EquippedIconScale})
                     end,
                     slot = {autoSize = true, position = {X = corner, Y = corner}}},
-                {id = "quick", class = "Image", style = display.QuickSelectIcon,
-                    setup = function(w)
-                        w:SetRenderTransformPivot({X = 0, Y = 0})
-                        w:SetRenderScale({X = cfg.QuickSlotIconScale, Y = cfg.QuickSlotIconScale})
-                    end,
+                {id = "quick", class = "Image", style = display.QuickSelectIcon, setup = diamond,
                     slot = {autoSize = true, position = {X = corner, Y = corner}}},
                 -- EquippedDiamond (Royal Inventory 1.1.0): an equipped item gets the quick slot
                 -- diamond instead of the "E". Equippable items never go to the quick slots, so
                 -- the two diamonds never meet on a tile.
                 {id = "equippedDiamond", class = "Image", style = display.QuickSelectIcon,
-                    setup = function(w)
-                        w:SetRenderTransformPivot({X = 0, Y = 0})
-                        w:SetRenderScale({X = cfg.QuickSlotIconScale, Y = cfg.QuickSlotIconScale})
-                        w:SetVisibility(1)
-                    end,
+                    setup = function(w) diamond(w); w:SetVisibility(1) end,
                     slot = {autoSize = true, position = {X = corner, Y = corner}}},
             },
         })
@@ -263,10 +259,7 @@ return function(c)
             local lastInput = -1
             -- hovered: a mouse button marks the tile under the mouse, other input the selected item.
             local function input(hovered)
-                if menu.Closed or not menu:IsInViewport() or not c.shown(grid) then return end
-                for _,name in ipairs({"FS_InspectItem","EquipModal","ItemActionModal","FS_Modal"}) do
-                    if c.shown(c.find(menu,name)) then return end
-                end
+                if menu.Closed or not menu:IsInViewport() or not c.shown(grid) or c.modalOpen(menu) then return end
                 for _,view in pairs(displays) do
                     local target = hovered and view.entry:IsHovered()
                         or not hovered and c.same(view.entry.Item,menu.SelectedItem)
@@ -282,18 +275,7 @@ return function(c)
             end
             fav.onInput=input
             scope:defer(function() if fav.onInput==input then fav.onInput=nil end end)
-            local pad=cfg.GamepadFavoriteKey
-            if pad and pad~="" then
-                local inputDevice=StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
-                local key={KeyName=FName(pad)}
-                local held=inputDevice:IsKeyDown(menu,key)
-                scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick",function(ref)
-                    if not c.same(ref:get(),menu) then return end
-                    local down=inputDevice:IsKeyDown(menu,key)
-                    if down and not held then input() end
-                    held=down
-                end,true))
-            end
+            if cfg.GamepadFavoriteKey ~= "" then c.onGamepad(scope, menu, cfg.GamepadFavoriteKey, input) end
         end
         function inventory.populate()
             for _,row in ipairs(rows) do grid:AddChild(row) end

@@ -24,6 +24,26 @@ return function(ui, cfg)
         return widget
     end
     function ctx.reset() cache = {} end
+    -- true while the inspect window, a popup or a confirmation is open over the inventory.
+    function ctx.modalOpen(menu)
+        for _, name in ipairs({"FS_InspectItem", "EquipModal", "ItemActionModal", "FS_Modal"}) do
+            if ctx.shown(ctx.find(menu, name)) then return true end
+        end
+        return false
+    end
+    -- Runs action when the gamepad button goes down while this menu is open.
+    function ctx.onGamepad(scope, menu, button, action)
+        local input = StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
+        if not ctx.valid(input) then return end
+        local key = {KeyName = FName(button)}
+        local held = input:IsKeyDown(menu, key)
+        scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick", function(ref)
+            if not ctx.same(ref:get(), menu) then return end
+            local down = input:IsKeyDown(menu, key)
+            if down and not held then action() end
+            held = down
+        end, true))
+    end
     local function editsFor(scope)
         if not states[scope] then
             states[scope] = {}

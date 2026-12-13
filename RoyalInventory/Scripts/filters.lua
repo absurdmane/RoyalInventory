@@ -51,28 +51,11 @@ return function(c, menu, scope, inventory, classify, texture)
         end
         if #list > 1 then select(list[(at - 1 + step) % #list + 1]) end
     end
-    local device = StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
-    local triggers = {{key={KeyName=FName("Gamepad_LeftTrigger")}, step=-1},
-        {key={KeyName=FName("Gamepad_RightTrigger")}, step=1}}
-    local modals = {"FS_InspectItem","EquipModal","ItemActionModal","FS_Modal"}
     local function usable()
-        if menu.Closed or not menu:IsInViewport() or not c.shown(inventory.grid) then return false end
-        for _, name in ipairs(modals) do
-            if c.shown(c.find(menu,name)) then return false end
-        end
-        return true
+        return not menu.Closed and menu:IsInViewport() and c.shown(inventory.grid) and not c.modalOpen(menu)
     end
-    if c.valid(device) then
-        for _, t in ipairs(triggers) do t.held = device:IsKeyDown(menu,t.key) end
-        scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick",function(ref)
-            if not c.same(ref:get(),menu) then return end
-            for _, t in ipairs(triggers) do
-                local down = device:IsKeyDown(menu,t.key)
-                if down and not t.held and usable() then cycle(t.step) end
-                t.held = down
-            end
-        end,true))
-    end
+    c.onGamepad(scope, menu, "Gamepad_LeftTrigger", function() if usable() then cycle(-1) end end)
+    c.onGamepad(scope, menu, "Gamepad_RightTrigger", function() if usable() then cycle(1) end end)
     for index, id in ipairs(order) do
         local entry = ui:widget(menu,sample:GetClass())
         entry.Image = id == "all" and sample.Image or texture(menu,id)
