@@ -1,6 +1,6 @@
 -- Vanilla Mod Menu manifest for Royal Inventory. Labels and tooltips are in lang/*.lang.
 -- Changes apply the next time the inventory opens. Keys patched into the game's input need a restart.
-local letters = {"Q", "E", "A", "D", "Z", "C", ""}
+local letters = {"A", "D", "Q", "E", "Z", "C", ""}
 return {
     title = "Royal Inventory",
     file = "Scripts/config.lua",
@@ -26,10 +26,10 @@ return {
         {key = "StatLines", type = "boolean", default = true},
         {key = "CompactStatus", type = "boolean", default = true},
 
-        {key = "PreviousCategoryKey", type = "choice", values = letters, default = "Q", requiresRestart = true},
-        {key = "NextCategoryKey", type = "choice", values = letters, default = "E", requiresRestart = true},
-        {key = "RotateLeftKey", type = "choice", values = letters, default = "Q", requiresRestart = true},
-        {key = "RotateRightKey", type = "choice", values = letters, default = "E", requiresRestart = true},
+        {key = "PreviousCategoryKey", type = "choice", values = letters, default = "A", requiresRestart = true},
+        {key = "NextCategoryKey", type = "choice", values = letters, default = "D", requiresRestart = true},
+        {key = "RotateLeftKey", type = "choice", values = letters, default = "A", requiresRestart = true},
+        {key = "RotateRightKey", type = "choice", values = letters, default = "D", requiresRestart = true},
         {key = "FreeLeftRight", type = "boolean", default = true, requiresRestart = true},
         {key = "WeaponSlotKeys", type = "boolean", default = true},
         {key = "ItemPopup", type = "boolean", default = true},
