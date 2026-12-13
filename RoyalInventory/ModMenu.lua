@@ -35,6 +35,7 @@ return {
         {key = "ItemPopup", type = "boolean", default = true},
         {key = "PopupScale", type = "float", min = 0.5, max = 1.5, step = 0.05, default = 0.8},
 
+        {key = "Favorites", type = "boolean", default = true, requiresRestart = true},
         {key = "FavoriteKey", type = "choice", values = {"F", "R", "G", "T", "V", "X", "C", "Z",
             "MiddleMouseButton", "ThumbMouseButton", ""}, default = "F", requiresRestart = true},
         {key = "GamepadFavoriteKey", type = "choice", values = {"Gamepad_RightThumbstick", "Gamepad_LeftThumbstick", ""},
@@ -56,7 +57,7 @@ return {
             "LevelNextToTitle", "ShowLevelLabel", "StatLines", "CompactStatus"},
         controls = {"PreviousCategoryKey", "NextCategoryKey", "RotateLeftKey", "RotateRightKey",
             "FreeLeftRight", "WeaponSlotKeys", "ItemPopup", "PopupScale"},
-        favorites = {"FavoriteKey", "GamepadFavoriteKey", "SortFavoritesToTop", "ApplyPrefix",
+        favorites = {"Favorites", "FavoriteKey", "GamepadFavoriteKey", "SortFavoritesToTop", "ApplyPrefix",
             "FavoritePrefix", "ApplyColor", "PlaySound"},
     },
     layout = {

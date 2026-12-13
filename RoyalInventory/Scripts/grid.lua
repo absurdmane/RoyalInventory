@@ -69,6 +69,7 @@ return function(c)
         local filter, scheduled, alive = nil, false, true
         local hidden = {}
         local fav = c.favorites
+        if fav.enabled then fav.load() end
         local function mark(view)
             local marked = fav.ids[view.entry.Item:GetFName():ToString()]
             local prefix = cfg.ApplyPrefix and cfg.FavoritePrefix or ""
@@ -251,46 +252,48 @@ return function(c)
                 for _, row in ipairs(current) do original:AddChild(row) end
             end
         end)
-        function inventory.toggleFavorite(item)
-            local ok, why = fav.toggle(menu,item)
-            if not ok then print("[RoyalInventory] Could not save favorites: "..tostring(why).."\n"); return end
-            for _,view in pairs(displays) do if c.same(view.entry.Item,item) then mark(view) end end
-            inventory.filter(filter,false)
-            if inventory.onFavorite then inventory.onFavorite() end
-        end
-        local lastInput = -1
-        -- hovered: a mouse button marks the tile under the mouse, other input the selected item.
-        local function input(hovered)
-            if menu.Closed or not menu:IsInViewport() or not c.shown(grid) then return end
-            for _,name in ipairs({"FS_InspectItem","EquipModal","ItemActionModal","FS_Modal"}) do
-                if c.shown(c.find(menu,name)) then return end
+        if fav.enabled then
+            function inventory.toggleFavorite(item)
+                local ok, why = fav.toggle(menu,item)
+                if not ok then print("[RoyalInventory] Could not save favorites: "..tostring(why).."\n"); return end
+                for _,view in pairs(displays) do if c.same(view.entry.Item,item) then mark(view) end end
+                inventory.filter(filter,false)
+                if inventory.onFavorite then inventory.onFavorite() end
             end
-            for _,view in pairs(displays) do
-                local target = hovered and view.entry:IsHovered()
-                    or not hovered and c.same(view.entry.Item,menu.SelectedItem)
-                if target and c.shown(view.entry) and c.valid(view.entry.Item)
-                    and view.entry.Item:GetFName():ToString() ~= "NullItem" then
-                    local now = os.clock()
-                    if now-lastInput < .2 then return end
-                    lastInput = now
-                    inventory.toggleFavorite(view.entry.Item)
-                    return
+            local lastInput = -1
+            -- hovered: a mouse button marks the tile under the mouse, other input the selected item.
+            local function input(hovered)
+                if menu.Closed or not menu:IsInViewport() or not c.shown(grid) then return end
+                for _,name in ipairs({"FS_InspectItem","EquipModal","ItemActionModal","FS_Modal"}) do
+                    if c.shown(c.find(menu,name)) then return end
+                end
+                for _,view in pairs(displays) do
+                    local target = hovered and view.entry:IsHovered()
+                        or not hovered and c.same(view.entry.Item,menu.SelectedItem)
+                    if target and c.shown(view.entry) and c.valid(view.entry.Item)
+                        and view.entry.Item:GetFName():ToString() ~= "NullItem" then
+                        local now = os.clock()
+                        if now-lastInput < .2 then return end
+                        lastInput = now
+                        inventory.toggleFavorite(view.entry.Item)
+                        return
+                    end
                 end
             end
-        end
-        fav.onInput=input
-        scope:defer(function() if fav.onInput==input then fav.onInput=nil end end)
-        local pad=cfg.GamepadFavoriteKey
-        if pad and pad~="" then
-            local inputDevice=StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
-            local key={KeyName=FName(pad)}
-            local held=inputDevice:IsKeyDown(menu,key)
-            scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick",function(ref)
-                if not c.same(ref:get(),menu) then return end
-                local down=inputDevice:IsKeyDown(menu,key)
-                if down and not held then input() end
-                held=down
-            end,true))
+            fav.onInput=input
+            scope:defer(function() if fav.onInput==input then fav.onInput=nil end end)
+            local pad=cfg.GamepadFavoriteKey
+            if pad and pad~="" then
+                local inputDevice=StaticFindObject("/Script/FB_Utils.Default__FB_InputSubsystem")
+                local key={KeyName=FName(pad)}
+                local held=inputDevice:IsKeyDown(menu,key)
+                scope:keep(ui:watch("/Game/UI/Menus/GameMenu.GameMenu_C:Tick",function(ref)
+                    if not c.same(ref:get(),menu) then return end
+                    local down=inputDevice:IsKeyDown(menu,key)
+                    if down and not held then input() end
+                    held=down
+                end,true))
+            end
         end
         function inventory.populate()
             for _,row in ipairs(rows) do grid:AddChild(row) end

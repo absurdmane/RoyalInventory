@@ -94,7 +94,12 @@ return {
     -- slots, if bound) put the weapon under the mouse into that slot, or take it out of it.
     WeaponSlotKeys = true,
 
-    -- Favorites.
+    -- true: favorites. A favorite item has a star on its tile and comes first in the list;
+    -- every save slot has its own favorites, kept in favorites.txt in the mod's folder (not in the
+    -- game's saves). Set or clear one with the Favorite button in the item popup, or with
+    -- FavoriteKey.
+    Favorites = true,
+
     -- Key that sets or clears the favorite: a keyboard key works on the selected item, a mouse
     -- button (MiddleMouseButton, ThumbMouseButton) on the tile under the mouse. UE key names
     -- (F, PageUp, MiddleMouseButton, ...) or UE4SS ones (PAGE_UP, XBUTTON_ONE, ...);

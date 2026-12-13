@@ -4,10 +4,7 @@ return function(c,menu,scope)
     local bar = menu.MenuButtonHintsWidget
     local panel = bar.HintContainer
     local device = FindFirstOf("CommonInputSubsystem")
-    local key
-    for name,code in pairs(Key) do
-        if code==c.favorites.hintKey then key=name; break end
-    end
+    local key = c.favorites.hintKey
     local hint, host
     if key then
         hint = ui:inputHint(menu)

@@ -65,7 +65,7 @@ function c.say(strings)
 end
 -- Keys patched into native input assets or bound at startup still need a restart.
 local startupOnly = {PreviousCategoryKey = true, NextCategoryKey = true, RotateLeftKey = true,
-    RotateRightKey = true, FreeLeftRight = true, FavoriteKey = true}
+    RotateRightKey = true, FreeLeftRight = true, Favorites = true, FavoriteKey = true}
 local pending = false
 local function applySettings()
     pending = false
