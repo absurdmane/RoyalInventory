@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed a crash when switching the inventory category fast or opening and closing the inventory quickly.
+
 ## 1.1.0
 
 - Favorites: the Favorite button in the item popup, or the middle mouse button on a tile (configurable), marks an item. A favorite has a star on its tile and comes first in the list. Every save slot has its own favorites, kept in favorites.txt in the mod's folder, not in the game's saves.

@@ -46,7 +46,7 @@
 
 local cfg = require("config")
 
-local VERSION = "1.1.0"
+local VERSION = "1.1.1"
 local TAG = "[RoyalInventory] "
 local function log(msg) print(TAG .. tostring(msg) .. "\n") end
 local function info(msg) if cfg.Debug then log(msg) end end
@@ -332,6 +332,15 @@ local function resetState(menu)
     state.failed = false
 end
 
+-- A closed menu is not removed at once: the game takes it off the screen 0.25 s after Close, and a
+-- new menu may be open by then. Both tick, so only the one that is open counts; otherwise the mod
+-- switched between the two every frame, took the grid from one to the other and styled entries
+-- the game was destroying (a crash with quick reopening or category switching).
+function state.isOpen(menu)
+    local ok, open = pcall(function() return menu.Closed ~= true and menu:IsInViewport() end)
+    return ok and open == true
+end
+
 -- ScrollBox > ScaleBox (ours, scale to fit X) > Overlay (ours) > Spacer (ours) + UniformGridPanel
 -- (ours, the menu's "Inventory" from now on). The grid is only as wide as the columns it uses, so
 -- with one or two items the ScaleBox would stretch it over the whole list; the Spacer is as wide as
@@ -541,9 +550,21 @@ end
 -- existed, or when the hook on new entries missed them).
 local function arrangeAll()
     local grid = state.grid
-    for i = 0, grid:GetChildrenCount() - 1 do
-        placeEntry(grid:GetChildAt(i), i, false)
+    local n = grid:GetChildrenCount()
+    -- favorites first (Favorites), the rest in the game's order; the cells only, the game's own
+    -- list keeps its order
+    local isFav = state.favoriteTest and state.favoriteTest()
+    if not isFav then
+        for i = 0, n - 1 do placeEntry(grid:GetChildAt(i), i, false) end
+        return
     end
+    local order, rest = {}, {}
+    for i = 0, n - 1 do
+        local e = grid:GetChildAt(i)
+        if isFav(e) then order[#order + 1] = e else rest[#rest + 1] = e end
+    end
+    for _, e in ipairs(rest) do order[#order + 1] = e end
+    for pos, e in ipairs(order) do placeEntry(e, pos - 1, false) end
 end
 
 -- The game refreshes the entries it already has (using an item, a quick slot toggled: the
@@ -664,7 +685,7 @@ local function onEntryConstructed(entry)
 end
 
 local function onMenuTick(menu)
-    if not valid(menu) then return end
+    if not valid(menu) or not state.isOpen(menu) then return end
     if addr(menu) ~= state.menuAddr then resetState(menu) end
     if state.failed then return end
 
@@ -2096,9 +2117,11 @@ end
 -- Favorites are kept apart from the game's saves, in favorites.txt in the mod's folder: one line
 -- "<save slot> <item>" per favorite, so every save slot has its own (the slot is the game
 -- instance's GetActiveSaveSlotIndex). The file is written at once on every change.
--- The game sorts the category's items (SortObjectArrayDirectly, by the items' SortOrder) before it
--- makes the entries: right after that sort the favorites are moved to the front, keeping their
--- order, so the entries are made in that order and the grid needs nothing else.
+-- Favorites come first by their place in the grid only (arrangeAll gives them the first cells,
+-- keeping their order); the game's own item list and entries keep the game's order. An earlier
+-- version reordered the game's sorted array in a post-hook on the native SortObjectArrayDirectly:
+-- UE4SS 4.0 called that post callback twice, nested, and the game crashed (seen with the black
+-- box log while switching categories fast), so the mod hooks no sort.
 -- A favorite is set or cleared from the item popup, or with FavoriteKey on its tile.
 -------------------------------------------------------------------------------------------------
 
@@ -2156,43 +2179,21 @@ if cfg.Favorites ~= false then (function()
         return valid(item) and fav.names[objName(item)] == true
     end
 
-    -- After the game's sort of the item list of a menu being rebuilt: favorites to the front. Other
-    -- sorts (shop, journal, ...) are left alone: only while a game menu's list is empty (the game
-    -- clears it right before; outside a rebuild it always has at least an empty entry).
-    local function onSorted(arrayParam)
-        local array = arrayParam:get()
-        local items = {}
-        array:ForEach(function(_, elem) items[#items + 1] = elem:get() end)
-        if #items < 2 or className(items[1]) ~= "FS_ItemData_C" then return end
-        local menu = nil
-        for _, m in ipairs(FindAllOf(MENU_CLASS) or {}) do
-            local inv = valid(m) and m.Inventory or nil
-            if valid(inv) and inv:GetChildrenCount() == 0 then menu = m break end
-        end
-        if not menu then return end
+    -- For arrangeAll: a test "is this entry a favorite", or nil when the save slot has none.
+    state.favoriteTest = function()
         loadFavorites()
-        local front, back = {}, {}
-        for _, item in ipairs(items) do
-            if isFavorite(item) then front[#front + 1] = item else back[#back + 1] = item end
+        if next(fav.names) == nil then return nil end
+        return function(e)
+            local ok, yes = pcall(function() return valid(e) and isFavorite(e.Item) end)
+            return ok and yes == true
         end
-        if #front == 0 or #back == 0 then return end
-        for _, item in ipairs(back) do front[#front + 1] = item end
-        local i = 0
-        array:ForEach(function(_, elem)
-            i = i + 1
-            elem:set(front[i])
-        end)
-        info("favorites first: " .. (#front - #back) .. " of " .. #items)
     end
 
-    table.insert(hooks, {
-        path = "/Script/LowEntryExtendedStandardLibrary.LowEntryExtendedStandardLibrary:SortObjectArrayDirectly",
-        fn = function() end,
-        post = function(_, arrayParam)
-            local ok, e = pcall(onSorted, arrayParam)
-            if not ok then reportError("favorites sort", e) end
-        end,
-    })
+    -- The list was rebuilt (a category change, a favorite toggled): lay out the cells again on the
+    -- next tick, even if the new list happens to look like the old one to listKey.
+    table.insert(hooks, { path = "/Game/UI/Menus/GameMenu.GameMenu_C:UpdateInventory", fn = function()
+        state.listKey = nil
+    end })
 
     -- The star on a tile (made once per entry, then shown or hidden). p: the entry's parts.
     state.syncStar = function(entry, p)
@@ -2433,10 +2434,11 @@ local function tryHooks()
         if not h.done then
             if valid(StaticFindObject(h.path)) then
                 local ok, err
-                if h.post then
-                    ok, err = pcall(RegisterHook, h.path, h.fn, h.post)
+                local fn, post = h.fn, h.post
+                if post then
+                    ok, err = pcall(RegisterHook, h.path, fn, post)
                 else
-                    ok, err = pcall(RegisterHook, h.path, h.fn)
+                    ok, err = pcall(RegisterHook, h.path, fn)
                 end
                 if ok then
                     h.done = true
